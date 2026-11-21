@@ -31,6 +31,13 @@ _DISCLAIMER: Greenlight is not affiliated with Microsoft, Xbox or Moonlight. All
 ### Download pre-compiled binaries:
 [Latest releases can be found here](https://github.com/unknownskl/greenlight/releases).
 
+The V2 build workflow also produces a Linux ARM64 (`aarch64`) AppImage. Download
+the `greenlight-linux-arm64.AppImage` artifact from a successful GitHub Actions
+run, or the `*-arm64.AppImage` asset from a V2 release. It is intended for
+ARM64 devices; use the existing x86-64 build for standard Steam Deck hardware.
+Make the AppImage executable (`chmod +x Greenlight-*-arm64.AppImage`) before
+launching it. AppImages may require FUSE on the device.
+
 ### Compile from source
 
 See [Local development](?tab=readme-ov-file#local-development).
