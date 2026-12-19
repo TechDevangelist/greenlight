@@ -10,6 +10,7 @@
  * UI Components
  */
 @import 'components/ui/button.css';
+@import 'components/ui/dialog.css';
 @import 'components/ui/slider.css';
 @import 'components/ui/card.css';
 @import 'components/ui/label.css';

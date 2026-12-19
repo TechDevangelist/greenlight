@@ -2,6 +2,7 @@
   "translation": {
     "languageName": "Español",
     "authorOfLocalization": "Traducción al español por IronKnight572",
+    "dialog": { "cancel": "Cancelar", "quit": "Salir", "ok": "Aceptar" },
     "header": {
       "myConsoles": "Mis consolas",
       "viewConsoles": "Ver consolas",

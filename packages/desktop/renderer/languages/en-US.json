@@ -2,6 +2,7 @@
   "translation": {
     "languageName": "English",
     "authorOfLocalization": "English Localization by unknownskl",
+    "dialog": { "cancel": "Cancel", "quit": "Quit", "ok": "OK" },
 
     "header": {
       "myConsoles": "My Consoles",

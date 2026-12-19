@@ -1,4 +1,4 @@
-import { app as ElectronApp, BrowserWindow, dialog } from 'electron'
+import { app as ElectronApp, BrowserWindow, dialog, ipcMain } from 'electron'
 import serve from 'electron-serve'
 import Store from 'electron-store'
 import Debug from 'debug'
@@ -64,6 +64,11 @@ export default class Application {
 
         this._ipc = new Ipc(this)
         this._authentication = new Authentication(this)
+        ipcMain.on('device-code-ready', (event) => {
+            if(event.sender === this._mainWindow?.webContents){
+                event.sender.send('device-code', this._authentication._deviceCodeMessage)
+            }
+        })
 
         this._ipc.startUp()
         this._webUI = new WebUI(this)

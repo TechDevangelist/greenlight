@@ -3,6 +3,7 @@
     "languageName": "Українська",
     "authorOfLocalization": "Українська локалізація: Євген Чефранов",
 
+    "dialog": { "cancel": "Скасувати", "quit": "Вийти", "ok": "Гаразд" },
     "header": {
       "myConsoles": "Мої консолі",
       "viewConsoles": "Перегляд консолей",

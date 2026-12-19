@@ -97,8 +97,8 @@ jobs:
       - name: Run tests
         run: yarn desktop test
 
-      - name: Test catalog cache migration and packaging
-        run: node --test packages/desktop/tests/catalog-cache.test.cjs packages/desktop/tests/after-pack.test.cjs
+      - name: Test catalog cache, packaging, and dialogs
+        run: node --test packages/desktop/tests/catalog-cache.test.cjs packages/desktop/tests/after-pack.test.cjs packages/desktop/tests/device-code.test.cjs packages/desktop/tests/dialog-ui.test.cjs
 
       - name: Test handheld launcher
         run: python3 packages/desktop/tests/handheld-launcher.test.py

@@ -18,6 +18,7 @@ export default class Authentication {
     _isAuthenticating:boolean = false
     _isAuthenticated:boolean = false
     _appLevel:number = 0
+    _deviceCodeMessage:string | null = null
 
     private t = i18n.t.bind(i18n);
 
@@ -122,20 +123,18 @@ export default class Authentication {
         this._msal.doDeviceCodeAuth().then((data) => {
             this._application.log('authenticationV2', '[startAuthflow()] Starting devicecode auth:', data)
 
-            dialog.showMessageBox({
-                message: data.message+' Click OK to continue after entering code.',
-                type: 'info',
-            })
+            this.setDeviceCodeMessage(data.message)
 
             this._isAuthenticating = true
 
             this._msal.doPollForDeviceCodeAuth(data.device_code).then((token) => {
                 this._application.log('authenticationV2', '[startAuthflow()] Devicecode authentication successful:', token)
-
+                this.setDeviceCodeMessage(null)
                 this.getTokens()
 
             }).catch((error) => {
                 this._application.log('authenticationV2', '[startAuthflow()] Error during devicecode polling auth:', error)
+                this.setDeviceCodeMessage(null)
                 dialog.showErrorBox('Error', 'Failed to perform MSAL authentixation: ' + JSON.stringify(error))
 
                 this._isAuthenticating = false
@@ -145,6 +144,14 @@ export default class Authentication {
             this._application.log('authenticationV2', '[startAuthflow()] Error during devicecode auth:', error)
             dialog.showErrorBox('Error', this.t('errors.errorAuthentificationUser') + ' ' + JSON.stringify(error))
         })
+    }
+
+    setDeviceCodeMessage(message:string | null){
+        this._deviceCodeMessage = message
+        const window = this._application._mainWindow
+        if(window && !window.isDestroyed()){
+            window.webContents.send('device-code', message)
+        }
     }
 
     openAuthWindow(url){

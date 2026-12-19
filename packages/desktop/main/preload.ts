@@ -3,6 +3,15 @@ import pkg from '../package.json'
 
 export const Preload = {
 
+    onDeviceCode(listener:(message:string | null) => void){
+        const wrapped = (_event, message:string | null) => listener(message)
+        ipcRenderer.on('device-code', wrapped)
+        ipcRenderer.send('device-code-ready')
+        return () => {
+            ipcRenderer.removeListener('device-code', wrapped)
+        }
+    },
+
     send(channel:string, action:string, data = {}){
         return new Promise((resolve, reject) => {
             const requestId = Math.round(Math.random()*1000)

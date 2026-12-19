@@ -2,6 +2,7 @@
   "translation": {
     "languageName": "Deutsch",
     "authorOfLocalization": "Deutsche Übersetzung von crt0mega",
+    "dialog": { "cancel": "Abbrechen", "quit": "Beenden", "ok": "OK" },
     "header": {
       "myConsoles": "Meine Konsolen",
       "viewConsoles": "Konsolen anzeigen",

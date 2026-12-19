@@ -7,8 +7,10 @@ import { useRouter } from 'next/navigation'
 import Header from '../components/header'
 import Footer from '../components/footer'
 import Auth from '../components/auth'
+import Dialog from '../components/ui/dialog'
 import SidebarFriends from '../components/sidebar/friends'
 import '../lib/i18n'
+import { useTranslation } from 'react-i18next'
 
 import { UserProvider } from '../context/userContext'
 import { LanguageProvider } from '../context/languageContext'
@@ -18,6 +20,12 @@ import {
     QueryClientProvider,
 } from 'react-query'
 
+function DeviceCodeDialog({ message, onClose }: { message:string; onClose:() => void }) {
+    const { t } = useTranslation(undefined, { useSuspense: false })
+    return <Dialog message={message} onCancel={onClose}>
+        <button className="btn btn-primary" autoFocus onClick={onClose}>{t('dialog.ok')}</button>
+    </Dialog>
+}
 
 // This default export is required in a new `pages/_app.js` file.
 export default function MyApp({ Component, pageProps }) {
@@ -35,8 +43,10 @@ export default function MyApp({ Component, pageProps }) {
     // const [headerLinks, setHeaderLinks] = React.useState([])
     // const [streamingMode, setStreamingMode] = React.useState(false)
     const [isLoading, setIsLoading] = React.useState(false)
+    const [deviceCodeMessage, setDeviceCodeMessage] = React.useState<string | null>(null)
 
     React.useEffect(() => {
+        const removeDeviceCodeListener = window.Greenlight?.onDeviceCode?.(setDeviceCodeMessage)
         Ipc.send('app', 'loadCachedUser').then((user) => {
             setPrevUserState({
                 signedIn: user.signedIn,
@@ -94,6 +104,7 @@ export default function MyApp({ Component, pageProps }) {
 
         // cleanup this component
         return () => {
+            removeDeviceCodeListener?.()
             window.removeEventListener('unhandledrejection', errorHandler)
 
             if(authInterval)
@@ -150,6 +161,7 @@ export default function MyApp({ Component, pageProps }) {
                     <LanguageProvider>
                         <UserProvider>
                             {appBody}
+                            {deviceCodeMessage && <DeviceCodeDialog message={deviceCodeMessage} onClose={() => setDeviceCodeMessage(null)} />}
                         </UserProvider>
                     </LanguageProvider>
                 </QueryClientProvider>

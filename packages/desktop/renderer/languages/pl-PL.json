@@ -3,6 +3,7 @@
     "languageName": "Polski",
     "authorOfLocalization": "Polskie tłumaczenie autorstwa PlFarmer",
 
+    "dialog": { "cancel": "Anuluj", "quit": "Wyjdź", "ok": "OK" },
     "header": {
       "myConsoles": "Moje Konsole",
       "viewConsoles": "Wyświetl konsole",

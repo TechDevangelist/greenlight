@@ -2,6 +2,7 @@ import React from 'react'
 import Link from 'next/link'
 import Ipc from '../lib/ipc'
 import { useTranslation } from 'react-i18next'
+import Dialog from './ui/dialog'
 
 // import { ipcRenderer } from 'electron'
 
@@ -21,6 +22,7 @@ function Header({
     // console.log('level:', level)
     const [activeIndex, setActiveIndex] = React.useState(0);
     const [headerLinks, setHeaderLinks] = React.useState([]);
+    const [showQuitDialog, setShowQuitDialog] = React.useState(false)
 
     function createLinks(level){
         return (level > 1) ? [
@@ -87,9 +89,7 @@ function Header({
         if(window.Greenlight.isWebUI() === true)
             return
 
-        if(confirm(t('header.quitQuestion'))){
-            Ipc.send('app', 'quit')
-        }
+        setShowQuitDialog(true)
     }
 
     React.useEffect(() => {
@@ -110,6 +110,10 @@ function Header({
                     { drawMenu() }
                 </ul>
             </div>
+            {showQuitDialog && <Dialog message={t('header.quitQuestion')} onCancel={() => setShowQuitDialog(false)}>
+                <button className="btn" autoFocus onClick={() => setShowQuitDialog(false)}>{t('dialog.cancel')}</button>
+                <button className="btn btn-primary" onClick={() => Ipc.send('app', 'quit')}>{t('dialog.quit')}</button>
+            </Dialog>}
         </React.Fragment>
     )
 }

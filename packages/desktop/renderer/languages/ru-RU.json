@@ -3,6 +3,7 @@
     "languageName": "Русский",
     "authorOfLocalization": "Русская локализация: Евгений Чефранов",
 
+    "dialog": { "cancel": "Отмена", "quit": "Выйти", "ok": "ОК" },
     "header": {
       "myConsoles": "Мои консоли",
       "viewConsoles": "Просмотр консолей",
