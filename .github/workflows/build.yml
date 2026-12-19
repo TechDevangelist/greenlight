@@ -97,6 +97,9 @@ jobs:
       - name: Run tests
         run: yarn desktop test
 
+      - name: Test catalog cache migration
+        run: node --test packages/desktop/tests/catalog-cache.test.cjs
+
 
   cachedeps:
     name: "Global: Generate cached sources"

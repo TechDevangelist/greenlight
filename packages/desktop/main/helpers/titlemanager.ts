@@ -27,6 +27,7 @@ export default class TitleManager {
 
     _application:Application
     _store = new Store()
+    _catalogStore = new Store({ name: 'xcloud-catalog-cache' })
     _http:HTTP
 
     _xCloudTitles = {}
@@ -39,6 +40,14 @@ export default class TitleManager {
     constructor(application){
         this._application = application
         this._http = new HTTP(this._application)
+
+        const oldCatalog = this._store.get('xcloud_catalog_cache')
+        if(oldCatalog !== undefined){
+            if(!this._catalogStore.has('catalog')){
+                this._catalogStore.set('catalog', oldCatalog)
+            }
+            this._store.delete('xcloud_catalog_cache')
+        }
     }
 
     setCloudTitles(titles){
@@ -56,7 +65,7 @@ export default class TitleManager {
             }
 
             // Restore from cache if available so titles are immediately populated
-            const cachedCatalog = this._store.get('xcloud_catalog_cache', {}) as Record<string, titleInfoArgs>
+            const cachedCatalog = this._catalogStore.get('catalog', {}) as Record<string, titleInfoArgs>
             if(cachedCatalog && Object.keys(cachedCatalog).length > 0){
                 this.populateTitleInfo(cachedCatalog)
             }
@@ -88,7 +97,7 @@ export default class TitleManager {
 
                     console.log('Retrieved information from store:', allProducts)
                     this.populateTitleInfo(allProducts)
-                    this._store.set('xcloud_catalog_cache', allProducts)
+                    this._catalogStore.set('catalog', allProducts)
                     resolve(true)
 
                 }).catch((error) => {
