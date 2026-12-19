@@ -10,6 +10,7 @@ import Image from 'next/image'
 import GreenlightLogo from '../../public/images/logo.png'
 import Card from '../../components/ui/card'
 import Button from '../../components/ui/button'
+import Dialog from '../../components/ui/dialog'
 
 interface userData {
   gamerpic?: string;
@@ -22,6 +23,7 @@ interface userData {
 
 function SettingsHome() {
     const [user, setUser] = React.useState<userData>({})
+    const [showLogoutDialog, setShowLogoutDialog] = React.useState(false)
     const { t } = useTranslation()
 
     React.useEffect(() => {
@@ -34,9 +36,12 @@ function SettingsHome() {
     }, [user])
 
     function logout(){
-        if(confirm(t('settings.about.logoutQuestion'))){
-            Ipc.send('app', 'clearData')
-        }
+        setShowLogoutDialog(true)
+    }
+
+    function confirmLogout(){
+        setShowLogoutDialog(false)
+        Ipc.send('app', 'clearData')
     }
 
     return (
@@ -89,7 +94,10 @@ function SettingsHome() {
                 </Card>
             </SettingsSidebar>
 
-
+            {showLogoutDialog && <Dialog message={t('settings.about.logoutQuestion')} onCancel={() => setShowLogoutDialog(false)}>
+                <button className="btn" autoFocus onClick={() => setShowLogoutDialog(false)}>{t('dialog.cancel')}</button>
+                <button className="btn btn-primary" onClick={confirmLogout}>{t('settings.about.logout')}</button>
+            </Dialog>}
         </React.Fragment>
     )
 }

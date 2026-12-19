@@ -5,6 +5,7 @@ import Image from 'next/image'
 import Card from '../components/ui/card'
 import Button from './ui/button'
 import Loader from './ui/loader'
+import Dialog from './ui/dialog'
 
 import { useTranslation } from 'react-i18next'
 
@@ -24,15 +25,19 @@ function Auth({
     isLoading = false,
 }: AuthProps) {
     const { t } = useTranslation()
+    const [showLogoutDialog, setShowLogoutDialog] = React.useState(false)
 
     function startAuthFlow(){
         Ipc.send('app', 'login')
     }
 
     function logout(){
-        if(confirm(t('auth.logoutQuestion'))){
-            Ipc.send('app', 'clearData')
-        }
+        setShowLogoutDialog(true)
+    }
+
+    function confirmLogout(){
+        setShowLogoutDialog(false)
+        Ipc.send('app', 'clearData')
     }
 
     function clearData(){
@@ -90,6 +95,10 @@ function Auth({
                     }
                 </div>
             </div>
+            {showLogoutDialog && <Dialog message={t('auth.logoutQuestion')} onCancel={() => setShowLogoutDialog(false)}>
+                <button className="btn" autoFocus onClick={() => setShowLogoutDialog(false)}>{t('dialog.cancel')}</button>
+                <button className="btn btn-primary" onClick={confirmLogout}>{t('auth.logoutBtn')}</button>
+            </Dialog>}
         </React.Fragment>
     )
 }

@@ -61,6 +61,69 @@ function createFixture() {
     }
 }
 
+function createLogoutFixture() {
+    const state = []
+    let index = 0
+    const sent = []
+    const React = {
+        Fragment: Symbol('Fragment'),
+        createElement: (type, props, ...children) => ({ type, props: { ...props, children } }),
+        useState: initial => {
+            const current = index++
+            if (!(current in state)) state[current] = initial
+            return [state[current], value => { state[current] = value }]
+        },
+        useEffect: () => {},
+    }
+    const reactMock = { __esModule: true, default: React }
+    const ipc = { __esModule: true, default: { send: (...args) => sent.push(args) } }
+    const translation = { useTranslation: () => ({ t: key => key }) }
+    const Dialog = load('../renderer/components/ui/dialog.tsx', { react: reactMock }).default
+    const Auth = load('../renderer/components/auth.tsx', {
+        react: reactMock,
+        'react-i18next': translation,
+        '../lib/ipc': ipc,
+        'next/image': { __esModule: true, default: 'Image' },
+        '../components/ui/card': { __esModule: true, default: 'Card' },
+        './ui/button': { __esModule: true, default: 'Button' },
+        './ui/loader': { __esModule: true, default: 'Loader' },
+        './ui/dialog': { __esModule: true, default: Dialog },
+    }).default
+    const SettingsHome = load('../renderer/pages/settings/home.tsx', {
+        react: reactMock,
+        'react-i18next': translation,
+        '../../components/settings/LanguageSelector': { __esModule: true, default: 'LanguageSelector' },
+        'next/head': { __esModule: true, default: 'Head' },
+        'next/link': { __esModule: true, default: 'Link' },
+        '../../lib/ipc': ipc,
+        '../../components/settings/sidebar': { __esModule: true, default: 'SettingsSidebar' },
+        'next/image': { __esModule: true, default: 'Image' },
+        '../../public/images/logo.png': { __esModule: true, default: 'GreenlightLogo' },
+        '../../components/ui/card': { __esModule: true, default: 'Card' },
+        '../../components/ui/button': { __esModule: true, default: 'Button' },
+        '../../components/ui/dialog': { __esModule: true, default: Dialog },
+    }).default
+    global.window = {
+        Greenlight: {
+            isWebUI: () => false,
+            getVersion: () => 'test',
+        },
+    }
+
+    return {
+        Dialog,
+        sent,
+        renderAuth: () => {
+            index = 0
+            return Auth({ signedIn: true, gamertag: 'test', gamerpic: '/test.png', gamerscore: '0' })
+        },
+        renderSettings: () => {
+            index = 0
+            return SettingsHome()
+        },
+    }
+}
+
 function find(node, predicate) {
     if (!node || typeof node !== 'object') return undefined
     if (predicate(node)) return node
@@ -71,4 +134,4 @@ function find(node, predicate) {
     return undefined
 }
 
-module.exports = { createFixture, find }
+module.exports = { createFixture, createLogoutFixture, find }

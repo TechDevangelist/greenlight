@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 const test = require('node:test')
-const { createFixture, find } = require('./dialog-ui.fixture.cjs')
+const { createFixture, createLogoutFixture, find } = require('./dialog-ui.fixture.cjs')
 
 test('quit confirmation can be cancelled or confirmed without a native dialog', () => {
     const fixture = createFixture()
@@ -32,4 +32,38 @@ test('in-window dialog opens modally and Escape cancels it', () => {
     assert.equal(cancelled, true)
     fixture.cleanup()
     assert.equal(fixture.closeCalls(), 1)
+})
+
+test('account logout confirmation uses the in-window dialog', () => {
+    const fixture = createLogoutFixture()
+    let tree = fixture.renderAuth()
+    find(tree, node => node.props?.label === 'auth.logoutBtn').props.onClick()
+    tree = fixture.renderAuth()
+    let dialog = find(tree, node => node.type === fixture.Dialog)
+    assert.equal(dialog.props.message, 'auth.logoutQuestion')
+    dialog.props.children[0].props.onClick()
+    assert.equal(find(fixture.renderAuth(), node => node.type === fixture.Dialog), undefined)
+    assert.deepEqual(fixture.sent, [])
+
+    find(fixture.renderAuth(), node => node.props?.label === 'auth.logoutBtn').props.onClick()
+    dialog = find(fixture.renderAuth(), node => node.type === fixture.Dialog)
+    dialog.props.children[1].props.onClick()
+    assert.deepEqual(fixture.sent, [['app', 'clearData']])
+})
+
+test('settings logout confirmation uses the in-window dialog', () => {
+    const fixture = createLogoutFixture()
+    let tree = fixture.renderSettings()
+    find(tree, node => node.props?.label === 'settings.about.logout').props.onClick()
+    tree = fixture.renderSettings()
+    let dialog = find(tree, node => node.type === fixture.Dialog)
+    assert.equal(dialog.props.message, 'settings.about.logoutQuestion')
+    dialog.props.onCancel()
+    assert.equal(find(fixture.renderSettings(), node => node.type === fixture.Dialog), undefined)
+    assert.deepEqual(fixture.sent, [])
+
+    find(fixture.renderSettings(), node => node.props?.label === 'settings.about.logout').props.onClick()
+    dialog = find(fixture.renderSettings(), node => node.type === fixture.Dialog)
+    dialog.props.children[1].props.onClick()
+    assert.deepEqual(fixture.sent, [['app', 'clearData']])
 })

@@ -69,7 +69,7 @@ The ARM64 AppImage applies compatibility settings when launched through Steam in
 
 When Vela Universal SR is enabled, Greenlight requests Vulkan and fullscreen to let the layer process frames without misaligning touch. If `xrandr` is available, the launcher adjusts UI scale to the display height. Explicit graphics, window and scale options take precedence. Set `GREENLIGHT_HANDHELD_COMPAT=0` to disable these automatic settings, `GREENLIGHT_STEAM_OVERLAY=1` to retain Steam's in-game overlay, or `GREENLIGHT_FONTCONFIG_WORKAROUND=0` to use the system font cache. Retaining the injected overlay may cause Steam to hang on affected systems.
 
-The quit confirmation and Xbox device-code prompt are shown inside the Greenlight window instead of in separate system dialogs, avoiding gamescope treating a small dialog as a full-screen game window.
+Quit and logout confirmations and the Xbox device-code prompt are shown inside the Greenlight window instead of in separate system dialogs, avoiding gamescope treating a small dialog as a full-screen game window.
 
 ## Optional launch arguments
 
