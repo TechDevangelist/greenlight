@@ -44,7 +44,7 @@ jobs:
           submodules: recursive
 
       - name: Install Node.js, NPM and Yarn
-        uses: actions/setup-node@v7.0.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: ${{ env.node_version }}
       
@@ -78,7 +78,7 @@ jobs:
           submodules: recursive
 
       - name: Install Node.js, NPM and Yarn
-        uses: actions/setup-node@v7.0.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: ${{ env.node_version }}
       
@@ -132,7 +132,7 @@ jobs:
         run: mkdir ./deps-dist/
 
       - name: Install Node.js, NPM and Yarn
-        uses: actions/setup-node@v7.0.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: ${{ env.node_version }}
 
@@ -177,7 +177,7 @@ jobs:
           path: packages/desktop/flatpak/
 
       - name: Install Node.js, NPM and Yarn
-        uses: actions/setup-node@v7.0.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: ${{ env.node_version }}
 
@@ -236,7 +236,7 @@ jobs:
           submodules: recursive
 
       - name: Install Node.js, NPM and Yarn
-        uses: actions/setup-node@v7.0.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: ${{ env.node_version }}
 
@@ -383,7 +383,7 @@ jobs:
           submodules: recursive
 
       - name: Install Node.js, NPM and Yarn
-        uses: actions/setup-node@v7.0.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: ${{ env.node_version }}
       
@@ -421,7 +421,7 @@ jobs:
           submodules: recursive
 
       - name: Install Node.js, NPM and Yarn
-        uses: actions/setup-node@v7.0.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: ${{ env.node_version }}
 
@@ -475,7 +475,7 @@ jobs:
           path: packages/desktop-v3/flatpak/
 
       - name: Install Node.js, NPM and Yarn
-        uses: actions/setup-node@v7.0.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: ${{ env.node_version }}
 
@@ -542,7 +542,7 @@ jobs:
           submodules: recursive
 
       - name: Install Node.js, NPM and Yarn
-        uses: actions/setup-node@v7.0.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: ${{ env.node_version }}
 
@@ -629,7 +629,7 @@ jobs:
           submodules: recursive
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7.0.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: ${{ env.node_version }}
 
