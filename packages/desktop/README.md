@@ -63,11 +63,18 @@ The application also provides a way to see which of your friends are online. Thi
 
 This application is reported to be working on the Steam Deck with some small bugs and side-effects. You can map one of the Steam Deck back buttons to the 'N' key to simulate the Xbox button.
 
+### ARM64 Steam handhelds
+
+The ARM64 AppImage applies compatibility settings when launched through Steam in a gamescope session. It removes Steam's injected in-game overlay library while preserving other preloads; Steam and Quick Access buttons remain available. It also uses a private font cache when `python3` and `fc-cache` are installed, unless a fontconfig configuration was explicitly provided.
+
+When Vela Universal SR is enabled, Greenlight requests Vulkan and fullscreen to let the layer process frames without misaligning touch. If `xrandr` is available, the launcher adjusts UI scale to the display height. Explicit graphics, window and scale options take precedence. Set `GREENLIGHT_HANDHELD_COMPAT=0` to disable these automatic settings, `GREENLIGHT_STEAM_OVERLAY=1` to retain Steam's in-game overlay, or `GREENLIGHT_FONTCONFIG_WORKAROUND=0` to use the system font cache. Retaining the injected overlay may cause Steam to hang on affected systems.
+
 ## Optional launch arguments
 
 | Argument | Description |
 |----------|--------------|
 | --fullscreen | Starts the application in fullscreen |
+| --windowed | Prevents automatic fullscreen in the ARM64 handheld launcher |
 | --connect=<value> | Will start stream once the user is authenticated. |
 
 For console use `F000000000000000` format and for xCloud use `xcloud_<title>`.

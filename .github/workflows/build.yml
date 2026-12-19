@@ -97,8 +97,11 @@ jobs:
       - name: Run tests
         run: yarn desktop test
 
-      - name: Test catalog cache migration
-        run: node --test packages/desktop/tests/catalog-cache.test.cjs
+      - name: Test catalog cache migration and packaging
+        run: node --test packages/desktop/tests/catalog-cache.test.cjs packages/desktop/tests/after-pack.test.cjs
+
+      - name: Test handheld launcher
+        run: python3 packages/desktop/tests/handheld-launcher.test.py
 
 
   cachedeps:
@@ -334,7 +337,7 @@ jobs:
         run: yarn desktop build --no-pack
 
       - name: Package ARM64 AppImage
-        run: yarn desktop electron-builder --linux AppImage --arm64 --publish never --config.appImage.artifactName='Greenlight-${version}-${arch}.${ext}'
+        run: yarn desktop electron-builder --linux AppImage --arm64 --publish never --config.afterPack=./scripts/after-pack.cjs --config.appImage.artifactName='Greenlight-${version}-${arch}.${ext}'
 
       - name: Verify AppImage architecture
         shell: bash
@@ -347,7 +350,9 @@ jobs:
           fi
           readelf -h "${appimages[0]}" | grep -E 'Machine:.*AArch64'
           "${appimages[0]}" --appimage-extract > /dev/null
-          readelf -h squashfs-root/greenlight-desktop | grep -E 'Machine:.*AArch64'
+          readelf -h squashfs-root/greenlight-desktop.real | grep -E 'Machine:.*AArch64'
+          bash -n squashfs-root/greenlight-desktop
+          test -f squashfs-root/handheld-fontconfig.py
 
       - name: Upload ARM64 AppImage
         uses: actions/upload-artifact@v7
