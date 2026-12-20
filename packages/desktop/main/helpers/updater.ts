@@ -4,6 +4,8 @@ import { compare } from 'compare-versions'
 import gh from 'github-url-to-object'
 import pkg from '../../package.json'
 import i18n from 'i18next'
+import type { AppDialogText } from './app-dialogs'
+import type Application from '../application'
 
 // Base code below from https://github.com/ankurk91/electron-update-notifier. Credits to @ankurk91.
 
@@ -21,15 +23,13 @@ interface GithubReleaseObject {
   html_url: string;
 }
 
-const t = i18n.t.bind(i18n)
-
 export const defaultOptions: Options = {
     debug: false, // force run in development
     silent: true,
     prereleases: false,
 }
 
-export function setUpdateNotification(options: Options = defaultOptions, logger) {
+export function setUpdateNotification(options: Options = defaultOptions, logger: Application) {
     const withDefaults = Object.assign(defaultOptions, options)
 
     if (electron.app.isReady()) {
@@ -41,7 +41,7 @@ export function setUpdateNotification(options: Options = defaultOptions, logger)
     }
 }
 
-export async function checkForUpdates({repository, token, debug, silent, prereleases}: Options = defaultOptions, logger) {
+export async function checkForUpdates({repository, token, debug, silent, prereleases}: Options = defaultOptions, logger: Application) {
     logger.log('updater', __filename+'[checkForUpdates()] Running updater...', electron.app.isPackaged, debug)
     if (!electron.app.isPackaged && !debug){
         logger.log('updater', __filename+'[checkForUpdates()] Not checking for updates because app is not packaged.')
@@ -53,7 +53,7 @@ export async function checkForUpdates({repository, token, debug, silent, prerele
         const ghObj = gh(pkg.repository)
 
         if (!ghObj) {
-            throw new Error(t('errors.repositoryNotFound'))
+            throw new Error(i18n.t('errors.repositoryNotFound'))
         }
 
         repository = ghObj.user + '/' + ghObj.repo
@@ -81,7 +81,7 @@ export async function checkForUpdates({repository, token, debug, silent, prerele
         logger.log('updater', __filename+'[checkForUpdates()] Error while checking for updates:', error)
 
         if (!silent) {
-            showDialog(t('updater.unableToCheckForUpdates'), 'error')
+            showDialog([{ key: 'updater.unableToCheckForUpdates' }], logger)
         }
     }
 
@@ -89,28 +89,30 @@ export async function checkForUpdates({repository, token, debug, silent, prerele
 
     if (compare(latestRelease.tag_name, electron.app.getVersion(), '>')) {
         logger.log('updater', __filename+'[checkForUpdates()] New version found:', latestRelease.tag_name)
-        showUpdateDialog(latestRelease)
+        showUpdateDialog(latestRelease, logger)
     } else {
         logger.log('updater', __filename+'[checkForUpdates()] Application is newest version. Current version:', electron.app.getVersion(), 'Newest version:', latestRelease.tag_name )
         if (!silent) {
-            showDialog(t('updater.alreadyOnLatestVersion') + electron.app.getVersion() + ". " + t('updater.newestVersion') + " " + latestRelease.tag_name)
+            showDialog([
+                { key: 'updater.alreadyOnLatestVersion' }, { text: ' ' + electron.app.getVersion() + '. ' },
+                { key: 'updater.newestVersion' }, { text: ' ' + latestRelease.tag_name },
+            ], logger)
         }
     }
 }
 
-export function showUpdateDialog(release: GithubReleaseObject) {
-    electron.dialog.showMessageBox(
-        {
-            title: electron.app.getName(),
-            type: 'info',
-            message: t('updater.newReleaseAvailable'),
-            detail: `${t('updater.installedVersion')} ${electron.app.getVersion()}\n${t('updater.latestVersion')} ${release.tag_name}\n\n${release.body}`.trim(),
-            buttons: [t('updater.downloadBtn'), t('updater.laterBtn')],
-            defaultId: 0,
-            cancelId: 1,
-        },
-    )
-        .then(({response}) => {
+export function showUpdateDialog(release: GithubReleaseObject, application: Application) {
+    application._dialogs.show({
+        message: [
+            { key: 'updater.newReleaseAvailable' }, { text: '\n\n' },
+            { key: 'updater.installedVersion' }, { text: ' ' + electron.app.getVersion() + '\n' },
+            { key: 'updater.latestVersion' }, { text: ' ' + release.tag_name + '\n\n' + release.body },
+        ],
+        buttons: ['updater.downloadBtn', 'updater.laterBtn'],
+        defaultId: 0,
+        cancelId: 1,
+    })
+        .then(response => {
             if (response === 0) {
                 setImmediate(() => {
                     electron.shell.openExternal(release.html_url)
@@ -122,16 +124,11 @@ export function showUpdateDialog(release: GithubReleaseObject) {
         })
 }
 
-const showDialog = (detail: string, type: string = 'info') => {
-    electron.dialog.showMessageBox(
-        {
-            title: electron.app.getName(),
-            message: t('updater.updateChecker'),
-            buttons: [t('updater.closeBtn')],
-            defaultId: 0,
-            cancelId: 0,
-            type,
-            detail,
-        },
-    )
+const showDialog = (detail: AppDialogText[], application: Application) => {
+    application._dialogs.show({
+        message: [{ key: 'updater.updateChecker' }, { text: '\n\n' }, ...detail],
+        buttons: ['updater.closeBtn'],
+        defaultId: 0,
+        cancelId: 0,
+    })
 }

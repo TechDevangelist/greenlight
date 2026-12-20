@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next'
 
 import { UserProvider } from '../context/userContext'
 import { LanguageProvider } from '../context/languageContext'
+import { DialogProvider, useDialogBusy } from '../context/dialogContext'
 
 import {
     QueryClient,
@@ -22,6 +23,8 @@ import {
 
 function DeviceCodeDialog({ message, onClose }: { message:string; onClose:() => void }) {
     const { t } = useTranslation(undefined, { useSuspense: false })
+    const busy = useDialogBusy()
+    if(busy) return null
     return <Dialog message={message} onCancel={onClose}>
         <button className="btn btn-primary" autoFocus onClick={onClose}>{t('dialog.ok')}</button>
     </Dialog>
@@ -92,20 +95,9 @@ export default function MyApp({ Component, pageProps }) {
             })
         }, 500)
 
-        const errorHandler = function(event) {
-            console.error('Unhandled rejection (promise: ', event.promise, ', reason: ', event.reason, ').')
-            if(event.reason.status){
-                alert('HTTP Status: ' + event.reason.status + '\nPath:' + event.reason.url + '\n' + event.reason.body)
-            } else {
-                alert(event.reason)
-            }
-        }
-        window.addEventListener('unhandledrejection', errorHandler)
-
         // cleanup this component
         return () => {
             removeDeviceCodeListener?.()
-            window.removeEventListener('unhandledrejection', errorHandler)
 
             if(authInterval)
                 clearInterval(authInterval)
@@ -160,8 +152,10 @@ export default function MyApp({ Component, pageProps }) {
                 <QueryClientProvider client={queryClient}>
                     <LanguageProvider>
                         <UserProvider>
-                            {appBody}
-                            {deviceCodeMessage && <DeviceCodeDialog message={deviceCodeMessage} onClose={() => setDeviceCodeMessage(null)} />}
+                            <DialogProvider>
+                                {appBody}
+                                {deviceCodeMessage && <DeviceCodeDialog message={deviceCodeMessage} onClose={() => setDeviceCodeMessage(null)} />}
+                            </DialogProvider>
                         </UserProvider>
                     </LanguageProvider>
                 </QueryClientProvider>

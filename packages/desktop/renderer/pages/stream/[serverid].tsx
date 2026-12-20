@@ -4,6 +4,7 @@ import { useRouter } from 'next/router'
 import xCloudPlayer from 'xbox-xcloud-player'
 
 import { useSettings } from '../../context/userContext'
+import { useAlert } from '../../context/dialogContext'
 import StreamComponent from '../../components/ui/streamcomponent'
 import StreamPreload from '../../components/ui/streampreload'
 import Dialog from '../../components/ui/dialog'
@@ -14,6 +15,7 @@ function Stream() {
     const router = useRouter()
     const { settings } = useSettings()
     const { t } = useTranslation()
+    const showAlert = useAlert()
 
     let streamStateInterval
     let keepaliveInterval
@@ -59,7 +61,7 @@ function Stream() {
 
                 }).catch((error) => {
                     console.log('ChatSDP Exchange error:', error)
-                    alert(t('errors.chatSDPExchangeError') + ' ' + JSON.stringify(error))
+                    showAlert(t('errors.chatSDPExchangeError') + ' ' + JSON.stringify(error))
                 })
             })
 
@@ -92,12 +94,12 @@ function Stream() {
 
                     }).catch((error) => {
                         console.log('ICE Exchange error:', error)
-                        alert(t('errors.ICEExchangeError') + ' ' + JSON.stringify(error))
+                        showAlert(t('errors.ICEExchangeError') + ' ' + JSON.stringify(error))
                     })
 
                 }).catch((error) => {
                     console.log('SDP Exchange error:', error)
-                    alert(t('errors.SDPExchangeError') + ' ' + JSON.stringify(error))
+                    showAlert(t('errors.SDPExchangeError') + ' ' + JSON.stringify(error))
                 })
             })
 
@@ -156,7 +158,7 @@ function Stream() {
                 setSessionId(result)
 
             }).catch((error) => {
-                alert(t('errors.failedToStartStream') + '\n' + JSON.stringify(error))
+                showAlert(t('errors.failedToStartStream') + '\n' + JSON.stringify(error))
             })
         } else {
 

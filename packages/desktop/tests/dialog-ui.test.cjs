@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 const test = require('node:test')
-const { createFixture, createLogoutFixture, createStreamFixture, find } = require('./dialog-ui.fixture.cjs')
+const { createFixture, createLogoutFixture, createEndStreamFixture, createStreamFixture, createDialogProviderFixture, find } = require('./dialog-ui.fixture.cjs')
 
 test('quit confirmation can be cancelled or confirmed without a native dialog', () => {
     const fixture = createFixture()
@@ -68,6 +68,39 @@ test('settings logout confirmation uses the in-window dialog', () => {
     assert.deepEqual(fixture.sent, [['app', 'clearData']])
 })
 
+test('clear-data confirmation does nothing on cancel and clears only on confirmation', () => {
+    const fixture = createLogoutFixture()
+    find(fixture.renderAuth(false), node => node.props?.label === 'auth.clearDataBtn').props.onClick()
+    let dialog = find(fixture.renderAuth(false), node => node.type === fixture.Dialog)
+    assert.equal(dialog.props.message, 'auth.clearDataQuestion')
+    dialog.props.onCancel()
+    assert.deepEqual(fixture.sent, [])
+    find(fixture.renderAuth(false), node => node.props?.label === 'auth.clearDataBtn').props.onClick()
+    dialog = find(fixture.renderAuth(false), node => node.type === fixture.Dialog)
+    dialog.props.children[1].props.onClick()
+    assert.deepEqual(fixture.sent, [['app', 'clearData']])
+})
+
+for (const preloading of [true, false]) {
+    test(`end-stream confirmation preserves cancel and confirm behavior while ${preloading ? 'loading' : 'playing'}`, () => {
+        const fixture = createEndStreamFixture(preloading)
+        const open = () => find(fixture.render(), node => node.props?.title === 'streamWindow.endStreamBtn').props.onClick()
+        open()
+        let dialog = find(fixture.render(), node => node.type === fixture.Dialog)
+        assert.equal(dialog.props.message, 'streamWindow.endStreamConfirmMessage')
+        dialog.props.onCancel()
+        assert.deepEqual(fixture.counts(), { disconnected: 0, closed: 0, wentBack: 0 })
+        open()
+        dialog = find(fixture.render(), node => node.type === fixture.Dialog)
+        dialog.props.children[1].props.onClick()
+        assert.deepEqual(fixture.counts(), {
+            disconnected: 1,
+            closed: preloading ? 0 : 1,
+            wentBack: preloading ? 1 : 0,
+        })
+    })
+}
+
 test('failed console session shows one in-window error and returns after dismissal', async t => {
     const fixture = createStreamFixture()
     t.after(() => fixture.cleanup())
@@ -117,4 +150,31 @@ test('player-state request errors show an in-window dialog and retry after dismi
     assert.equal(find(fixture.render(), node => node.type === fixture.Dialog), undefined)
     assert.equal(fixture.timerCount(), 1)
     assert.equal(fixture.historyBackCalls(), 0)
+})
+
+test('queued dialogs translate main-process messages, avoid duplicates, and preserve actions', () => {
+    const fixture = createDialogProviderFixture()
+    let tree = fixture.render()
+    tree.props.value('first error')
+    const request = {
+        id: 7,
+        message: [{ key: 'updater.newReleaseAvailable' }, { text: '\n2.5.0' }],
+        buttons: ['updater.downloadBtn', 'updater.laterBtn'],
+        defaultId: 0,
+        cancelId: 1,
+    }
+    fixture.mainDialog(request)
+    fixture.mainDialog(request)
+    let dialog = find(fixture.render(), node => node.type === fixture.Dialog)
+    assert.equal(dialog.props.message, 'first error')
+    dialog.props.onCancel()
+    dialog = find(fixture.render(), node => node.type === fixture.Dialog)
+    assert.equal(dialog.props.message, 'translated:updater.newReleaseAvailable\n2.5.0')
+    assert.equal(dialog.props.children[0][0].props.children[0], 'translated:updater.downloadBtn')
+    fixture.setTranslationPrefix('new-language:')
+    dialog = find(fixture.render(), node => node.type === fixture.Dialog)
+    assert.equal(dialog.props.message, 'new-language:updater.newReleaseAvailable\n2.5.0')
+    dialog.props.onCancel()
+    assert.deepEqual(fixture.responses, [[7, 1]])
+    assert.equal(find(fixture.render(), node => node.type === fixture.Dialog), undefined)
 })

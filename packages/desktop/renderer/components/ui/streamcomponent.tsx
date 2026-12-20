@@ -7,6 +7,7 @@ import Card from './card'
 import uPlot from 'uplot'
 import Ipc from '../../lib/ipc'
 import { useTranslation } from 'react-i18next'
+import Dialog from './dialog'
 
 interface StreamComponentProps {
     onDisconnect?: () => void;
@@ -32,6 +33,7 @@ function StreamComponent({
 
     const [micStatus, setMicStatus] = React.useState(false)
     const [waitingSeconds, setWaitingSeconds] = React.useState(0)
+    const [showEndDialog, setShowEndDialog] = React.useState(false)
 
 
 
@@ -286,11 +288,7 @@ function StreamComponent({
     }
 
     function endStream() {
-        if (confirm(t("streamWindow.endStreamConfirmMessage"))) {
-            document.getElementById('streamComponentHolder').innerHTML = ''
-            onDisconnect()
-            xPlayer.close()
-        }
+        setShowEndDialog(true)
     }
 
     function toggleDebug() {
@@ -429,6 +427,15 @@ function StreamComponent({
                     <div id="component_streamcomponent_debug_text"></div>
                 </div>
             </div>
+            {showEndDialog && <Dialog message={t('streamWindow.endStreamConfirmMessage')} onCancel={() => setShowEndDialog(false)}>
+                <button className="btn" autoFocus onClick={() => setShowEndDialog(false)}>{t('dialog.cancel')}</button>
+                <button className="btn btn-primary" onClick={() => {
+                    setShowEndDialog(false)
+                    document.getElementById('streamComponentHolder').innerHTML = ''
+                    onDisconnect()
+                    xPlayer.close()
+                }}>{t('streamWindow.endStreamBtn')}</button>
+            </Dialog>}
         </React.Fragment>
     )
 }

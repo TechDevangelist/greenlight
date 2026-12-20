@@ -1,4 +1,3 @@
-import { session, dialog } from 'electron'
 import { createWindow } from './helpers'
 import Application from './application'
 import { Msal } from 'xal-node'
@@ -92,18 +91,12 @@ export default class Authentication {
 
             }).catch((error) => {
                 this._application.log('authenticationV2', __filename+'[getTokens()] Failed to retrieve web tokens:', error)
-                dialog.showMessageBox({
-                    message: this.t('errors.failedToRetrieveWebTokens') + ' ' + JSON.stringify(error),
-                    type: 'error',
-                })
+                this._application.showError([{ key: 'errors.failedToRetrieveWebTokens' }, { text: ' ' + JSON.stringify(error) }])
             })
 
         }).catch((err) => {
             this._application.log('authenticationV2', '[startSilentFlow()] Failed to retrieve streaming tokens:', err)
-            dialog.showMessageBox({
-                message: "Failed to retrieve streaming tokens. Please sign in again.",
-                type: 'error',
-            })
+            this._application.showError([{ text: 'Failed to retrieve streaming tokens. Please sign in again.' }])
             // @TODO: If we fail to get streaming tokens, we should probably start the auth flow to let the user re-authenticate and get new tokens.
             this.startAuthflow()
         })
@@ -135,14 +128,14 @@ export default class Authentication {
             }).catch((error) => {
                 this._application.log('authenticationV2', '[startAuthflow()] Error during devicecode polling auth:', error)
                 this.setDeviceCodeMessage(null)
-                dialog.showErrorBox('Error', 'Failed to perform MSAL authentixation: ' + JSON.stringify(error))
+                this._application.showError([{ text: 'Failed to perform MSAL authentixation: ' + JSON.stringify(error) }])
 
                 this._isAuthenticating = false
             })
 
         }).catch((error) => {
             this._application.log('authenticationV2', '[startAuthflow()] Error during devicecode auth:', error)
-            dialog.showErrorBox('Error', this.t('errors.errorAuthentificationUser') + ' ' + JSON.stringify(error))
+            this._application.showError([{ key: 'errors.errorAuthentificationUser' }, { text: ' ' + JSON.stringify(error) }])
         })
     }
 

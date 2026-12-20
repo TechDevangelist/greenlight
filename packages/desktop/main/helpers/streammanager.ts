@@ -178,12 +178,10 @@ export default class StreamManager {
                             this.monitorSession(sessionId)
 
                         }).catch((error) => {
-                            console.log('MSAL AUTH Error:', error)
-                            alert('MSAL AUTH Error:'+ error)
+                            this.failSessionAuthentication(sessionId, error)
                         })
                     }).catch((error) => {
-                        console.log('MSAL AUTH Error:', error)
-                        alert('MSAL AUTH Error:'+ error)
+                        this.failSessionAuthentication(sessionId, error)
                     })
 
                 } else if(result.state === 'WaitingForResources'){
@@ -218,6 +216,18 @@ export default class StreamManager {
                 }
             })
         }, 1000)
+    }
+
+    private failSessionAuthentication(sessionId:string, error:unknown) {
+        console.error('MSAL AUTH Error:', error)
+        const session = this.getSession(sessionId)
+        if(session !== undefined) {
+            session.errorDetails = {
+                code: 'MSALAuthError',
+                message: error instanceof Error ? error.message : String(error),
+            }
+            session.playerState = 'failed'
+        }
     }
 
     getActiveSessions(){

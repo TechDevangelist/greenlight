@@ -1,4 +1,4 @@
-import { app as ElectronApp, BrowserWindow, dialog, ipcMain } from 'electron'
+import { app as ElectronApp, BrowserWindow, ipcMain } from 'electron'
 import serve from 'electron-serve'
 import Store from 'electron-store'
 import Debug from 'debug'
@@ -6,13 +6,13 @@ import { createWindow, xboxWorker, updater } from './helpers'
 import Authentication from './authentication'
 import Ipc from './ipc'
 import WebUI from './webui'
+import AppDialogs from './helpers/app-dialogs'
+import type { AppDialogText } from './helpers/app-dialogs'
 
 import xboxWebApi from 'xbox-webapi'
 import xCloudApi from './helpers/xcloudapi'
 
 import pkg from '../package.json'
-
-import i18n from 'i18next';
 
 interface startupFlags {
     fullscreen:boolean;
@@ -38,8 +38,7 @@ export default class Application {
     public _ipc:Ipc
     public _webUI:WebUI
     public _authentication:Authentication
-
-    private t = i18n.t.bind(i18n);
+    public _dialogs:AppDialogs
 
     constructor(){
         console.log(__filename+'[constructor()] Starting Greenlight v'+pkg.version)
@@ -58,6 +57,7 @@ export default class Application {
         ElectronApp.commandLine.appendSwitch('enable-zero-copy')
 
         this.readStartupFlags()
+        this._dialogs = new AppDialogs(() => this._mainWindow)
         this.loadApplicationDefaults()
 
         // ElectronApp.removeAsDefaultProtocolClient('ms-xal-public-beta-000000004c20a908')
@@ -204,10 +204,16 @@ export default class Application {
 
         }).catch((error) => {
             this.log('electron', __filename+'[authenticationCompleted()] Failed to retrieve user profile:', error)
-            dialog.showMessageBox({
-                message: this.t('errors.failedToRetrieveUserProfile') + JSON.stringify(error),
-                type: 'error',
-            })
+            this.showError([{ key: 'errors.failedToRetrieveUserProfile' }, { text: ' ' + JSON.stringify(error) }])
+        })
+    }
+
+    showError(message:AppDialogText[]){
+        return this._dialogs.show({
+            message,
+            buttons: ['dialog.ok'],
+            defaultId: 0,
+            cancelId: 0,
         })
     }
 
@@ -227,6 +233,7 @@ export default class Application {
             height: 800,
             ...windowOptions,
         })
+        this._mainWindow.webContents.on('did-start-loading', () => this._dialogs.windowLoading())
 
         this._mainWindow.on('show', () => {
             this.log('electron', __filename+'[openMainWindow()] Showing Main window.')
@@ -239,6 +246,7 @@ export default class Application {
                 this._mainWindow.hide()
             } else {
                 this.log('electron', __filename+'[openMainWindow()] Main window has been closed')
+                this._dialogs.windowLoading()
                 this._mainWindow = undefined
             }
         })

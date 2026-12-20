@@ -113,14 +113,61 @@ function createLogoutFixture() {
     return {
         Dialog,
         sent,
-        renderAuth: () => {
+        renderAuth: (signedIn = true) => {
             index = 0
-            return Auth({ signedIn: true, gamertag: 'test', gamerpic: '/test.png', gamerscore: '0' })
+            return Auth({ signedIn, gamertag: 'test', gamerpic: '/test.png', gamerscore: '0' })
         },
         renderSettings: () => {
             index = 0
             return SettingsHome()
         },
+    }
+}
+
+function createEndStreamFixture(preloading) {
+    const state = []
+    let index = 0
+    let disconnected = 0
+    let closed = 0
+    let wentBack = 0
+    const holder = { innerHTML: 'stream' }
+    const React = {
+        Fragment: Symbol('Fragment'),
+        createElement: (type, props, ...children) => ({ type, props: { ...props, children } }),
+        useState: initial => {
+            const current = index++
+            if (!(current in state)) state[current] = initial
+            return [state[current], value => { state[current] = value }]
+        },
+        useEffect: () => {},
+    }
+    const reactMock = { __esModule: true, default: React }
+    const Dialog = load('../renderer/components/ui/dialog.tsx', { react: reactMock }).default
+    const component = preloading ? '../renderer/components/ui/streampreload.tsx' : '../renderer/components/ui/streamcomponent.tsx'
+    const Component = load(component, {
+        react: reactMock,
+        './dialog': { __esModule: true, default: Dialog },
+        './button': { __esModule: true, default: 'Button' },
+        './slider': { __esModule: true, default: 'Slider' },
+        './loader': { __esModule: true, default: 'Loader' },
+        './card': { __esModule: true, default: 'Card' },
+        'uplot': { __esModule: true, default: function UPlot() {} },
+        'xbox-xcloud-player': { __esModule: true, default: function Player() {} },
+        '../../lib/ipc': { __esModule: true, default: {} },
+        'react-i18next': { useTranslation: () => ({ t: key => key }) },
+    }).default
+    global.document = { getElementById: id => id === 'streamComponentHolder' ? holder : null }
+    global.window = { history: { back: () => { wentBack++ } } }
+    return {
+        Dialog, holder,
+        render: () => {
+            index = 0
+            return Component({
+                onDisconnect: () => { disconnected++ },
+                xPlayer: { close: () => { closed++ } },
+            })
+        },
+        counts: () => ({ disconnected, closed, wentBack }),
     }
 }
 
@@ -161,6 +208,7 @@ function createStreamFixture() {
         'next/router': { useRouter: () => ({ query: { serverid: 'console-id' } }) },
         'xbox-xcloud-player': { __esModule: true, default: function Player() {} },
         '../../context/userContext': { useSettings: () => ({ settings: {} }) },
+        '../../context/dialogContext': { useAlert: () => () => {} },
         '../../components/ui/streamcomponent': { __esModule: true, default: 'StreamComponent' },
         '../../components/ui/streampreload': { __esModule: true, default: 'StreamPreload' },
         '../../components/ui/dialog': { __esModule: true, default: Dialog },
@@ -195,6 +243,58 @@ function createStreamFixture() {
     }
 }
 
+function createDialogProviderFixture() {
+    const hooks = []
+    let index = 0
+    let mainListener
+    let prefix = 'translated:'
+    const listeners = {}
+    const responses = []
+    const React = {
+        createContext: () => ({ Provider: Symbol('Provider') }),
+        createElement: (type, props, ...children) => ({ type, props: { ...props, children } }),
+        useState: initial => {
+            const current = index++
+            if (!(current in hooks)) hooks[current] = initial
+            return [hooks[current], value => {
+                hooks[current] = typeof value === 'function' ? value(hooks[current]) : value
+            }]
+        },
+        useRef: initial => {
+            const current = index++
+            if (!(current in hooks)) hooks[current] = { current: initial }
+            return hooks[current]
+        },
+        useCallback: callback => { index++; return callback },
+        useEffect: callback => {
+            const current = index++
+            if (!(current in hooks)) hooks[current] = callback()
+        },
+    }
+    const reactMock = { __esModule: true, default: React }
+    const Dialog = load('../renderer/components/ui/dialog.tsx', { react: reactMock }).default
+    const { DialogProvider } = load('../renderer/context/dialogContext.tsx', {
+        react: reactMock,
+        'react-i18next': { useTranslation: () => ({ t: key => prefix + key }) },
+        '../components/ui/dialog': { __esModule: true, default: Dialog },
+    })
+    global.window = {
+        Greenlight: {
+            onAppDialog: callback => { mainListener = callback; return () => {} },
+            respondAppDialog: (...args) => responses.push(args),
+        },
+        addEventListener: (name, callback) => { listeners[name] = callback },
+        removeEventListener: () => {},
+    }
+    return {
+        Dialog, responses,
+        render: () => { index = 0; return DialogProvider({ children: 'app' }) },
+        setTranslationPrefix: value => { prefix = value },
+        mainDialog: request => mainListener(request),
+        reject: reason => listeners.unhandledrejection({ reason, promise: Promise.resolve() }),
+    }
+}
+
 function find(node, predicate) {
     if (!node || typeof node !== 'object') return undefined
     if (predicate(node)) return node
@@ -205,4 +305,4 @@ function find(node, predicate) {
     return undefined
 }
 
-module.exports = { createFixture, createLogoutFixture, createStreamFixture, find }
+module.exports = { createFixture, createLogoutFixture, createEndStreamFixture, createStreamFixture, createDialogProviderFixture, find }

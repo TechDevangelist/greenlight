@@ -1,7 +1,19 @@
 import { contextBridge, ipcRenderer, shell } from 'electron'
 import pkg from '../package.json'
+import type { AppDialogOptions } from './helpers/app-dialogs'
 
 export const Preload = {
+
+    onAppDialog(listener:(request: AppDialogOptions & { id: number }) => void){
+        const wrapped = (_event, request: AppDialogOptions & { id: number }) => listener(request)
+        ipcRenderer.on('app-dialog', wrapped)
+        ipcRenderer.send('app-dialog-ready')
+        return () => ipcRenderer.removeListener('app-dialog', wrapped)
+    },
+
+    respondAppDialog(id:number, response:number){
+        ipcRenderer.send('app-dialog-response', id, response)
+    },
 
     onDeviceCode(listener:(message:string | null) => void){
         const wrapped = (_event, message:string | null) => listener(message)

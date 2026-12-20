@@ -26,6 +26,7 @@ function Auth({
 }: AuthProps) {
     const { t } = useTranslation()
     const [showLogoutDialog, setShowLogoutDialog] = React.useState(false)
+    const [showClearDataDialog, setShowClearDataDialog] = React.useState(false)
 
     function startAuthFlow(){
         Ipc.send('app', 'login')
@@ -41,9 +42,7 @@ function Auth({
     }
 
     function clearData(){
-        if(confirm(t('auth.clearDataQuestion'))){
-            Ipc.send('app', 'clearData')
-        }
+        setShowClearDataDialog(true)
     }
 
     return (
@@ -98,6 +97,13 @@ function Auth({
             {showLogoutDialog && <Dialog message={t('auth.logoutQuestion')} onCancel={() => setShowLogoutDialog(false)}>
                 <button className="btn" autoFocus onClick={() => setShowLogoutDialog(false)}>{t('dialog.cancel')}</button>
                 <button className="btn btn-primary" onClick={confirmLogout}>{t('auth.logoutBtn')}</button>
+            </Dialog>}
+            {showClearDataDialog && <Dialog message={t('auth.clearDataQuestion')} onCancel={() => setShowClearDataDialog(false)}>
+                <button className="btn" autoFocus onClick={() => setShowClearDataDialog(false)}>{t('dialog.cancel')}</button>
+                <button className="btn btn-primary" onClick={() => {
+                    setShowClearDataDialog(false)
+                    Ipc.send('app', 'clearData')
+                }}>{t('auth.clearDataBtn')}</button>
             </Dialog>}
         </React.Fragment>
     )

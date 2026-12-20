@@ -3,6 +3,7 @@ import Loader from './loader'
 import Card from './card'
 import Button from './button'
 import { useTranslation } from 'react-i18next'
+import Dialog from './dialog'
 
 interface StreamPreloadProps {
   onDisconnect?: () => void;
@@ -15,6 +16,7 @@ function StreamPreload({
 }: StreamPreloadProps) {
     const { t } = useTranslation()
     const [waitingSeconds, setWaitingSeconds] = React.useState(-1)
+    const [showEndDialog, setShowEndDialog] = React.useState(false)
     // console.log('outeffect', waitingTime, waitingSeconds)
 
     if(waitingSeconds < 0 && waitingTime > 0){
@@ -60,10 +62,7 @@ function StreamPreload({
     }
 
     function endStream(){
-        if(confirm(t('streamWindow.endStreamConfirmMessage'))){
-            onDisconnect()
-            window.history.back()
-        }
+        setShowEndDialog(true)
     }
 
     function formatWaitingTime(rawSeconds: number): string {
@@ -97,6 +96,14 @@ function StreamPreload({
             <div>
                 <div id="streamComponent">
                 </div>
+                {showEndDialog && <Dialog message={t('streamWindow.endStreamConfirmMessage')} onCancel={() => setShowEndDialog(false)}>
+                    <button className="btn" autoFocus onClick={() => setShowEndDialog(false)}>{t('dialog.cancel')}</button>
+                    <button className="btn btn-primary" onClick={() => {
+                        setShowEndDialog(false)
+                        onDisconnect()
+                        window.history.back()
+                    }}>{t('streamWindow.endStreamBtn')}</button>
+                </Dialog>}
 
                 <div id="component_streamcomponent_loader">
                     <Card className='padbottom'>
