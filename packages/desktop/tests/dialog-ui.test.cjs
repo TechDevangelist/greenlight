@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 const test = require('node:test')
-const { createFixture, createLogoutFixture, find } = require('./dialog-ui.fixture.cjs')
+const { createFixture, createLogoutFixture, createStreamFixture, find } = require('./dialog-ui.fixture.cjs')
 
 test('quit confirmation can be cancelled or confirmed without a native dialog', () => {
     const fixture = createFixture()
@@ -66,4 +66,55 @@ test('settings logout confirmation uses the in-window dialog', () => {
     dialog = find(fixture.renderSettings(), node => node.type === fixture.Dialog)
     dialog.props.children[1].props.onClick()
     assert.deepEqual(fixture.sent, [['app', 'clearData']])
+})
+
+test('failed console session shows one in-window error and returns after dismissal', async t => {
+    const fixture = createStreamFixture()
+    t.after(() => fixture.cleanup())
+    fixture.render()
+    await Promise.resolve()
+    fixture.render()
+    let resolveOlderRequest
+    fixture.setPlayerState(() => new Promise(resolve => { resolveOlderRequest = resolve }))
+    fixture.tick()
+    fixture.setPlayerState(() => Promise.resolve({
+        playerState: 'failed',
+        errorDetails: { code: 'WNSError', message: 'WaitingForServerToRegister' },
+    }))
+    fixture.tick()
+    await Promise.resolve()
+    await Promise.resolve()
+    resolveOlderRequest({
+        playerState: 'failed',
+        errorDetails: { code: 'WNSError', message: 'WaitingForServerToRegister' },
+    })
+    await Promise.resolve()
+
+    const dialog = find(fixture.render(), node => node.type === fixture.Dialog)
+    assert.match(dialog.props.message, /errors\.unableToStartStreamSession/)
+    assert.match(dialog.props.message, /errors\.streamErrorResult failed/)
+    assert.match(dialog.props.message, /\[WNSError\] WaitingForServerToRegister/)
+    assert.equal(fixture.sent.filter(([, action]) => action === 'stopStream').length, 1)
+    assert.equal(fixture.timerCount(), 0)
+    assert.equal(dialog.props.children[0].props.autoFocus, true)
+    dialog.props.onCancel()
+    assert.equal(fixture.historyBackCalls(), 1)
+})
+
+test('player-state request errors show an in-window dialog and retry after dismissal', async t => {
+    const fixture = createStreamFixture()
+    t.after(() => fixture.cleanup())
+    fixture.render()
+    await Promise.resolve()
+    fixture.render()
+    fixture.setPlayerState(() => Promise.reject(new Error('Connection lost')))
+    fixture.tick()
+    await Promise.resolve()
+    const dialog = find(fixture.render(), node => node.type === fixture.Dialog)
+    assert.equal(dialog.props.message, 'errors.failedToGetPlayerState\nConnection lost')
+    assert.equal(fixture.timerCount(), 0)
+    dialog.props.children[0].props.onClick()
+    assert.equal(find(fixture.render(), node => node.type === fixture.Dialog), undefined)
+    assert.equal(fixture.timerCount(), 1)
+    assert.equal(fixture.historyBackCalls(), 0)
 })

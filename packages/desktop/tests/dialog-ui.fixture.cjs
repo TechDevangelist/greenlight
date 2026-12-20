@@ -124,6 +124,77 @@ function createLogoutFixture() {
     }
 }
 
+function createStreamFixture() {
+    const state = []
+    let index = 0
+    let effect
+    let cleanup = () => {}
+    let nextTimer = 0
+    let playerState = () => Promise.resolve({ playerState: 'pending' })
+    let historyBackCalls = 0
+    const timers = new Map()
+    const sent = []
+    const originalSetInterval = global.setInterval
+    const originalClearInterval = global.clearInterval
+    global.setInterval = callback => {
+        const id = ++nextTimer
+        timers.set(id, callback)
+        return id
+    }
+    global.clearInterval = id => timers.delete(id)
+
+    const React = {
+        Fragment: Symbol('Fragment'),
+        createElement: (type, props, ...children) => ({ type, props: { ...props, children } }),
+        useState: initial => {
+            const current = index++
+            if (!(current in state)) state[current] = initial
+            return [state[current], value => { state[current] = value }]
+        },
+        useEffect: callback => { effect = callback },
+    }
+    const reactMock = { __esModule: true, default: React }
+    const Dialog = load('../renderer/components/ui/dialog.tsx', { react: reactMock }).default
+    const Stream = load('../renderer/pages/stream/[serverid].tsx', {
+        react: reactMock,
+        'next/head': { __esModule: true, default: 'Head' },
+        'next/router': { useRouter: () => ({ query: { serverid: 'console-id' } }) },
+        'xbox-xcloud-player': { __esModule: true, default: function Player() {} },
+        '../../context/userContext': { useSettings: () => ({ settings: {} }) },
+        '../../components/ui/streamcomponent': { __esModule: true, default: 'StreamComponent' },
+        '../../components/ui/streampreload': { __esModule: true, default: 'StreamPreload' },
+        '../../components/ui/dialog': { __esModule: true, default: Dialog },
+        '../../lib/ipc': { __esModule: true, default: { send: (...args) => {
+            sent.push(args)
+            if (args[1] === 'startStream') return Promise.resolve('session-id')
+            if (args[1] === 'getPlayerState') return playerState()
+            return Promise.resolve()
+        } } },
+        'react-i18next': { useTranslation: () => ({ t: key => key }) },
+    }).default
+    global.window = { history: { back: () => { historyBackCalls++ } } }
+
+    return {
+        Dialog, sent,
+        render: () => {
+            index = 0
+            const tree = Stream()
+            cleanup()
+            cleanup = effect() || (() => {})
+            return tree
+        },
+        setPlayerState: callback => { playerState = callback },
+        tick: () => { for (const callback of [...timers.values()]) callback() },
+        timerCount: () => timers.size,
+        historyBackCalls: () => historyBackCalls,
+        cleanup: () => {
+            cleanup()
+            global.setInterval = originalSetInterval
+            global.clearInterval = originalClearInterval
+        },
+    }
+}
+
 function find(node, predicate) {
     if (!node || typeof node !== 'object') return undefined
     if (predicate(node)) return node
@@ -134,4 +205,4 @@ function find(node, predicate) {
     return undefined
 }
 
-module.exports = { createFixture, createLogoutFixture, find }
+module.exports = { createFixture, createLogoutFixture, createStreamFixture, find }
