@@ -1,6 +1,163 @@
 import xCloudPlayer from '../player'
 import Overlay from './overlay'
 
+
+// AMD FidelityFX Super Resolution 1.0 (MIT): edge-adaptive upscale (EASU) followed by contrast-adaptive sharpening (RCAS)
+const FSR_EASU_SHADER = `
+    struct Params { v: vec4<f32> }
+    @group(0) @binding(0) var src: texture_2d<f32>;
+    @group(0) @binding(1) var<uniform> params: Params;
+
+    fn tap(p: vec2<i32>) -> vec3<f32> {
+        let d = vec2<i32>(textureDimensions(src));
+        return textureLoad(src, clamp(p, vec2<i32>(0), d - vec2<i32>(1)), 0).rgb;
+    }
+
+    fn luma(c: vec3<f32>) -> f32 { return c.b * 0.5 + (c.r * 0.5 + c.g); }
+
+    fn easuSet(dir: ptr<function, vec2<f32>>, len: ptr<function, f32>, pp: vec2<f32>,
+               biS: bool, biT: bool, biU: bool, biV: bool,
+               lA: f32, lB: f32, lC: f32, lD: f32, lE: f32) {
+        var w = 1.0;
+        if (biS) { w = (1.0 - pp.x) * (1.0 - pp.y); }
+        if (biT) { w = pp.x * (1.0 - pp.y); }
+        if (biU) { w = (1.0 - pp.x) * pp.y; }
+        if (biV) { w = pp.x * pp.y; }
+
+        let lenX = 1.0 / max(max(abs(lD - lC), abs(lC - lB)), 1e-6);
+        let dirX = lD - lB;
+        (*dir).x += dirX * w;
+        let ax = clamp(abs(dirX) * lenX, 0.0, 1.0);
+        *len += ax * ax * w;
+
+        let lenY = 1.0 / max(max(abs(lE - lC), abs(lC - lA)), 1e-6);
+        let dirY = lE - lA;
+        (*dir).y += dirY * w;
+        let ay = clamp(abs(dirY) * lenY, 0.0, 1.0);
+        *len += ay * ay * w;
+    }
+
+    fn easuTap(aC: ptr<function, vec3<f32>>, aW: ptr<function, f32>, off: vec2<f32>,
+               dir: vec2<f32>, len: vec2<f32>, lob: f32, clp: f32, c: vec3<f32>) {
+        var v = vec2<f32>(off.x * dir.x + off.y * dir.y, off.x * -dir.y + off.y * dir.x);
+        v = v * len;
+        let d2 = min(dot(v, v), clp);
+        var wB = 0.4 * d2 - 1.0;
+        var wA = lob * d2 - 1.0;
+        wB = wB * wB;
+        wA = wA * wA;
+        wB = 1.5625 * wB - 0.5625;
+        let w = wB * wA;
+        *aC += c * w;
+        *aW += w;
+    }
+
+    @fragment
+    fn main(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+        let inSize = vec2<f32>(textureDimensions(src));
+        let outSize = params.v.xy;
+
+        var pp = floor(pos.xy) * (inSize / outSize) + (0.5 * inSize / outSize - 0.5);
+        let fp = floor(pp);
+        pp = pp - fp;
+        let ip = vec2<i32>(fp);
+
+        //    b c
+        //  e f g h
+        //  i j k l
+        //    n o
+        let b = tap(ip + vec2<i32>( 0, -1));
+        let c = tap(ip + vec2<i32>( 1, -1));
+        let e = tap(ip + vec2<i32>(-1,  0));
+        let f = tap(ip);
+        let g = tap(ip + vec2<i32>( 1,  0));
+        let h = tap(ip + vec2<i32>( 2,  0));
+        let i = tap(ip + vec2<i32>(-1,  1));
+        let j = tap(ip + vec2<i32>( 0,  1));
+        let k = tap(ip + vec2<i32>( 1,  1));
+        let l = tap(ip + vec2<i32>( 2,  1));
+        let n = tap(ip + vec2<i32>( 0,  2));
+        let o = tap(ip + vec2<i32>( 1,  2));
+
+        let bL = luma(b); let cL = luma(c); let eL = luma(e); let fL = luma(f);
+        let gL = luma(g); let hL = luma(h); let iL = luma(i); let jL = luma(j);
+        let kL = luma(k); let lL = luma(l); let nL = luma(n); let oL = luma(o);
+
+        var dir = vec2<f32>(0.0);
+        var len = 0.0;
+        easuSet(&dir, &len, pp, true,  false, false, false, bL, eL, fL, gL, jL);
+        easuSet(&dir, &len, pp, false, true,  false, false, cL, fL, gL, hL, kL);
+        easuSet(&dir, &len, pp, false, false, true,  false, fL, iL, jL, kL, nL);
+        easuSet(&dir, &len, pp, false, false, false, true,  gL, jL, kL, lL, oL);
+
+        let dir2 = dir * dir;
+        var dirR = dir2.x + dir2.y;
+        let zro = dirR < (1.0 / 32768.0);
+        dirR = inverseSqrt(max(dirR, 1e-9));
+        if (zro) { dirR = 1.0; dir.x = 1.0; }
+        dir = dir * dirR;
+
+        len = len * 0.5;
+        len = len * len;
+        let stretch = (dir.x * dir.x + dir.y * dir.y) / max(abs(dir.x), abs(dir.y));
+        let len2 = vec2<f32>(1.0 + (stretch - 1.0) * len, 1.0 - 0.5 * len);
+        let lob = 0.5 + ((0.25 - 0.04) - 0.5) * len;
+        let clp = 1.0 / lob;
+
+        var aC = vec3<f32>(0.0);
+        var aW = 0.0;
+        easuTap(&aC, &aW, vec2<f32>( 0.0, -1.0) - pp, dir, len2, lob, clp, b);
+        easuTap(&aC, &aW, vec2<f32>( 1.0, -1.0) - pp, dir, len2, lob, clp, c);
+        easuTap(&aC, &aW, vec2<f32>(-1.0,  1.0) - pp, dir, len2, lob, clp, i);
+        easuTap(&aC, &aW, vec2<f32>( 0.0,  1.0) - pp, dir, len2, lob, clp, j);
+        easuTap(&aC, &aW, vec2<f32>( 0.0,  0.0) - pp, dir, len2, lob, clp, f);
+        easuTap(&aC, &aW, vec2<f32>(-1.0,  0.0) - pp, dir, len2, lob, clp, e);
+        easuTap(&aC, &aW, vec2<f32>( 1.0,  1.0) - pp, dir, len2, lob, clp, k);
+        easuTap(&aC, &aW, vec2<f32>( 2.0,  1.0) - pp, dir, len2, lob, clp, l);
+        easuTap(&aC, &aW, vec2<f32>( 2.0,  0.0) - pp, dir, len2, lob, clp, h);
+        easuTap(&aC, &aW, vec2<f32>( 1.0,  0.0) - pp, dir, len2, lob, clp, g);
+        easuTap(&aC, &aW, vec2<f32>( 1.0,  2.0) - pp, dir, len2, lob, clp, o);
+        easuTap(&aC, &aW, vec2<f32>( 0.0,  2.0) - pp, dir, len2, lob, clp, n);
+
+        var res = aC / aW;
+        res = clamp(res, min(min(f, g), min(j, k)), max(max(f, g), max(j, k)));
+        return vec4<f32>(res, 1.0);
+    }
+`;
+
+const FSR_RCAS_SHADER = `
+    struct Params { v: vec4<f32> }
+    @group(0) @binding(0) var src: texture_2d<f32>;
+    @group(0) @binding(1) var<uniform> params: Params;
+
+    fn tap(p: vec2<i32>) -> vec3<f32> {
+        let d = vec2<i32>(textureDimensions(src));
+        return textureLoad(src, clamp(p, vec2<i32>(0), d - vec2<i32>(1)), 0).rgb;
+    }
+
+    @fragment
+    fn main(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+        let ip = vec2<i32>(floor(pos.xy));
+        let b = tap(ip + vec2<i32>( 0, -1));
+        let d = tap(ip + vec2<i32>(-1,  0));
+        let e = tap(ip);
+        let f = tap(ip + vec2<i32>( 1,  0));
+        let h = tap(ip + vec2<i32>( 0,  1));
+
+        let mn4 = min(min(b, d), min(f, h));
+        let mx4 = max(max(b, d), max(f, h));
+        let hitMin = min(mn4, e) / (4.0 * mx4);
+        let hitMax = (vec3<f32>(1.0) - max(mx4, e)) / (4.0 * mn4 - vec3<f32>(4.0));
+        let lobeRGB = max(-hitMin, hitMax);
+        var lobe = max(-0.1875, min(max(lobeRGB.r, max(lobeRGB.g, lobeRGB.b)), 0.0));
+        lobe = lobe * exp2(-params.v.z);
+
+        let rcpL = 1.0 / (4.0 * lobe + 1.0);
+        let res = (lobe * (b + d + f + h) + e) * rcpL;
+        return vec4<f32>(clamp(res, vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);
+    }
+`;
+
 export default class WebGpuComponent {
     private _player:xCloudPlayer
 
@@ -14,7 +171,10 @@ export default class WebGpuComponent {
     private _gpuContext:GPUCanvasContext | null = null
     private _gpuBindGroup:GPUBindGroup | null = null
     private _gpuPipeline:GPURenderPipeline | null = null
-    private _gpuSampler:GPUSampler | null = null
+    private _gpuRcasPipeline:GPURenderPipeline | null = null
+    private _gpuRcasBindGroup:GPUBindGroup | null = null
+    private _gpuEasuTexture:GPUTexture | null = null
+    private _gpuUniformBuffer:GPUBuffer | null = null
     private _resizeObserver:ResizeObserver | null = null
     private _containerElement:HTMLElement | null = null
     private _isProcessingFrame: boolean = false
@@ -25,6 +185,9 @@ export default class WebGpuComponent {
     private _frameTimeSamples: number[] = []
     private _renderDelayMs: number = 0
     private _renderDelaySamples: number[] = []
+
+    // RCAS sharpening in stops (0 = sharpest, 2 = off); FSR default is 0.2
+    private _fsrSharpness: number = 0.2
 
     constructor(player:any){
         this._player = player
@@ -112,77 +275,35 @@ export default class WebGpuComponent {
                     `
                 });
 
-                const fragmentModule = this._gpuDevice.createShaderModule({
-                    code: `
-                        @group(0) @binding(0) var myTexture: texture_2d<f32>;
-                        @group(0) @binding(1) var mySampler: sampler;
+                const easuModule = this._gpuDevice.createShaderModule({ code: FSR_EASU_SHADER });
+                const rcasModule = this._gpuDevice.createShaderModule({ code: FSR_RCAS_SHADER });
 
-                        @fragment
-                        fn main(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
-                            // Get texture dimensions
-                            let texSize = vec2<f32>(textureDimensions(myTexture));
-                            let invTexSize = 1.0 / texSize;
-                            
-                            // Edge-aware upscaling with Catmull-Rom interpolation
-                            // Sample 3x3 neighborhood for edge detection
-                            let p00 = textureSample(myTexture, mySampler, uv + vec2<f32>(-1.0, -1.0) * invTexSize).rgb;
-                            let p10 = textureSample(myTexture, mySampler, uv + vec2<f32>( 0.0, -1.0) * invTexSize).rgb;
-                            let p20 = textureSample(myTexture, mySampler, uv + vec2<f32>( 1.0, -1.0) * invTexSize).rgb;
-                            
-                            let p01 = textureSample(myTexture, mySampler, uv + vec2<f32>(-1.0,  0.0) * invTexSize).rgb;
-                            let p11 = textureSample(myTexture, mySampler, uv).rgb;
-                            let p21 = textureSample(myTexture, mySampler, uv + vec2<f32>( 1.0,  0.0) * invTexSize).rgb;
-                            
-                            let p02 = textureSample(myTexture, mySampler, uv + vec2<f32>(-1.0,  1.0) * invTexSize).rgb;
-                            let p12 = textureSample(myTexture, mySampler, uv + vec2<f32>( 0.0,  1.0) * invTexSize).rgb;
-                            let p22 = textureSample(myTexture, mySampler, uv + vec2<f32>( 1.0,  1.0) * invTexSize).rgb;
-                            
-                            // Calculate Sobel edge detection
-                            let edgeX = -p00 + p20 - 2.0*p01 + 2.0*p21 - p02 + p22;
-                            let edgeY = p00 + 2.0*p10 + p20 - p02 - 2.0*p12 - p22;
-                            let edge = length(edgeX) + length(edgeY);
-                            
-                            // Sample with adaptive filtering based on edge strength
-                            let centerSample = textureSample(myTexture, mySampler, uv);
-                            var resultRgb = centerSample.rgb;
-                            
-                            // For smooth areas, apply slight smoothing
-                            // For edge areas, keep sharp sampling
-                            if (edge < 0.1) {
-                                // Smooth region: blend neighboring pixels for smoothness
-                                let neighbors = (p10 + p01 + p21 + p12) * 0.25;
-                                resultRgb = mix(resultRgb, neighbors, 0.15);
-                            } else {
-                                // Edge region: apply subtle sharpening to maintain clarity
-                                resultRgb = resultRgb * 1.1 - (p10 + p01 + p21 + p12) * 0.025;
-                            }
-                            
-                            return vec4<f32>(resultRgb, centerSample.a);
-                        }
-                    `
+                this._gpuUniformBuffer = this._gpuDevice.createBuffer({
+                    size: 16,
+                    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
                 });
 
-                // Render pipeline (vertex + fragment shader)
+                // Pass 1 (EASU) renders into an intermediate texture, pass 2 (RCAS) sharpens it onto the canvas
                 this._gpuPipeline = this._gpuDevice.createRenderPipeline({
-                    vertex: {
-                        module: vertexModule,
-                        entryPoint: "main"
-                    },
+                    vertex: { module: vertexModule, entryPoint: "main" },
                     fragment: {
-                        module: fragmentModule,
+                        module: easuModule,
                         entryPoint: "main",
-                        targets: [{ format: navigator.gpu.getPreferredCanvasFormat() }]
+                        targets: [{ format: "rgba8unorm" }]
                     },
                     primitive: { topology: "triangle-strip" },
                     layout: "auto",
                 });
 
-                // Create sampler once and reuse it
-                this._gpuSampler = this._gpuDevice.createSampler({
-                    magFilter: "linear",
-                    minFilter: "linear",
-                    addressModeU: "clamp-to-edge",
-                    addressModeV: "clamp-to-edge",
+                this._gpuRcasPipeline = this._gpuDevice.createRenderPipeline({
+                    vertex: { module: vertexModule, entryPoint: "main" },
+                    fragment: {
+                        module: rcasModule,
+                        entryPoint: "main",
+                        targets: [{ format }]
+                    },
+                    primitive: { topology: "triangle-strip" },
+                    layout: "auto",
                 });
 
                 // Process video frames from the MediaStream
@@ -191,13 +312,7 @@ export default class WebGpuComponent {
                 const processor = new MediaStreamTrackProcessor({ track });
                 this._gpuReader = processor.readable.getReader();
 
-                this._gpuBindGroup = this._gpuDevice.createBindGroup({
-                    layout: this._gpuPipeline.getBindGroupLayout(0),
-                    entries: [
-                        { binding: 0, resource: this._gpuVideoTexture.createView() },
-                        { binding: 1, resource: this._gpuSampler },
-                    ]
-                });
+                this.updateTargets();
 
                 // Start rendering loop
                 that.processVideoData();
@@ -286,14 +401,7 @@ export default class WebGpuComponent {
                             GPUTextureUsage.RENDER_ATTACHMENT
                 });
 
-                // Recreate bind group with new texture
-                this._gpuBindGroup = this._gpuDevice.createBindGroup({
-                    layout: this._gpuPipeline.getBindGroupLayout(0),
-                    entries: [
-                        { binding: 0, resource: this._gpuVideoTexture.createView() },
-                        { binding: 1, resource: this._gpuSampler },
-                    ]
-                });
+                this.updateTargets();
 
                 console.log(`Video texture resized to ${frame.codedWidth}x${frame.codedHeight}`);
             }
@@ -321,9 +429,23 @@ export default class WebGpuComponent {
                 [frame.codedWidth, frame.codedHeight]
             );
 
-            // Render to canvas
+            // Pass 1: EASU upscale into the intermediate texture
             const commandEncoder = this._gpuDevice.createCommandEncoder();
-            const passEncoder = commandEncoder.beginRenderPass({
+            const easuPass = commandEncoder.beginRenderPass({
+                colorAttachments: [{
+                    view: this._gpuEasuTexture.createView(),
+                    loadOp: 'clear',
+                    storeOp: 'store',
+                    clearValue: { r: 0, g: 0, b: 0, a: 1 },
+                }],
+            });
+            easuPass.setPipeline(this._gpuPipeline);
+            easuPass.setBindGroup(0, this._gpuBindGroup);
+            easuPass.draw(4);
+            easuPass.end();
+
+            // Pass 2: RCAS sharpen onto the canvas
+            const rcasPass = commandEncoder.beginRenderPass({
                 colorAttachments: [{
                     view: this._gpuContext.getCurrentTexture().createView(),
                     loadOp: 'clear',
@@ -331,11 +453,10 @@ export default class WebGpuComponent {
                     clearValue: { r: 0, g: 0, b: 0, a: 1 },
                 }],
             });
-
-            passEncoder.setPipeline(this._gpuPipeline);
-            passEncoder.setBindGroup(0, this._gpuBindGroup);
-            passEncoder.draw(4);
-            passEncoder.end();
+            rcasPass.setPipeline(this._gpuRcasPipeline);
+            rcasPass.setBindGroup(0, this._gpuRcasBindGroup);
+            rcasPass.draw(4);
+            rcasPass.end();
 
             this._gpuDevice.queue.submit([commandEncoder.finish()]);
 
@@ -377,6 +498,43 @@ export default class WebGpuComponent {
         }
     }
 
+    // (Re)creates the canvas-sized EASU target and the bind groups that depend on it or the video texture
+    private updateTargets() {
+        if (!this._gpuDevice || !this._element || !this._gpuVideoTexture || !this._gpuPipeline || !this._gpuRcasPipeline || !this._gpuUniformBuffer) {
+            return
+        }
+
+        const width = this._element.width
+        const height = this._element.height
+
+        if (!this._gpuEasuTexture || this._gpuEasuTexture.width !== width || this._gpuEasuTexture.height !== height) {
+            this._gpuEasuTexture?.destroy()
+            this._gpuEasuTexture = this._gpuDevice.createTexture({
+                size: [width, height],
+                format: "rgba8unorm",
+                usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT
+            })
+        }
+
+        this._gpuDevice.queue.writeBuffer(this._gpuUniformBuffer, 0, new Float32Array([width, height, this._fsrSharpness, 0]))
+
+        this._gpuBindGroup = this._gpuDevice.createBindGroup({
+            layout: this._gpuPipeline.getBindGroupLayout(0),
+            entries: [
+                { binding: 0, resource: this._gpuVideoTexture.createView() },
+                { binding: 1, resource: { buffer: this._gpuUniformBuffer } },
+            ]
+        })
+
+        this._gpuRcasBindGroup = this._gpuDevice.createBindGroup({
+            layout: this._gpuRcasPipeline.getBindGroupLayout(0),
+            entries: [
+                { binding: 0, resource: this._gpuEasuTexture.createView() },
+                { binding: 1, resource: { buffer: this._gpuUniformBuffer } },
+            ]
+        })
+    }
+
     videoLoop() {
         this.processVideoData();
     }
@@ -410,6 +568,8 @@ export default class WebGpuComponent {
                 alphaMode: 'opaque',
                 usage: GPUTextureUsage.RENDER_ATTACHMENT
             })
+
+            this.updateTargets()
 
             console.log(`Canvas resized to ${width}x${height} (display: ${displayWidth}x${displayHeight}, DPR: ${devicePixelRatio})`)
         }
@@ -466,6 +626,11 @@ export default class WebGpuComponent {
         if(this._gpuVideoTexture){
             this._gpuVideoTexture.destroy();
             this._gpuVideoTexture = null;
+        }
+
+        if(this._gpuEasuTexture){
+            this._gpuEasuTexture.destroy();
+            this._gpuEasuTexture = null;
         }
 
         if(this._overlay !== undefined){
