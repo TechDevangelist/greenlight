@@ -164,7 +164,7 @@ export default class TitleManager {
             return current
         }, {} as Record<string, titleInfoArgs>)
 
-        this._store.set('xcloud_catalog_cache', productsToCache)
+        this._catalogStore.set('catalog', productsToCache)
     }
 
     async processCatalogBatch(batch:string[], allProducts:Record<string, titleInfoArgs>, generation = this._catalogGeneration):Promise<void>{

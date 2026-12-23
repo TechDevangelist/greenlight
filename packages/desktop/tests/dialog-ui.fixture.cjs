@@ -47,6 +47,7 @@ function createFixture() {
     const Header = load('../renderer/components/header.tsx', {
         react: reactMock,
         'next/link': { __esModule: true, default: () => null },
+        'next/router': { useRouter: () => ({ pathname: '/home' }) },
         'react-i18next': { useTranslation: () => ({ t: key => key }) },
         '../lib/ipc': { __esModule: true, default: { send: (...args) => sent.push(args) } },
         './ui/dialog': { __esModule: true, default: Dialog },
@@ -73,6 +74,7 @@ function createLogoutFixture() {
             if (!(current in state)) state[current] = initial
             return [state[current], value => { state[current] = value }]
         },
+        useRef: initial => ({ current: initial }),
         useEffect: () => {},
     }
     const reactMock = { __esModule: true, default: React }
@@ -139,6 +141,7 @@ function createEndStreamFixture(preloading) {
             if (!(current in state)) state[current] = initial
             return [state[current], value => { state[current] = value }]
         },
+        useRef: initial => ({ current: initial }),
         useEffect: () => {},
     }
     const reactMock = { __esModule: true, default: React }
@@ -151,9 +154,12 @@ function createEndStreamFixture(preloading) {
         './slider': { __esModule: true, default: 'Slider' },
         './loader': { __esModule: true, default: 'Loader' },
         './card': { __esModule: true, default: 'Card' },
+        './progressbar': { __esModule: true, default: 'ProgressBar' },
         'uplot': { __esModule: true, default: function UPlot() {} },
         'xbox-xcloud-player': { __esModule: true, default: function Player() {} },
         '../../lib/ipc': { __esModule: true, default: {} },
+        '../../context/userContext': { useSettings: () => ({ settings: {} }) },
+        '../../lib/mousesensitivitypatch': { getEstimatedPointer: () => 0 },
         'react-i18next': { useTranslation: () => ({ t: key => key }) },
     }).default
     global.document = { getElementById: id => id === 'streamComponentHolder' ? holder : null }
@@ -212,6 +218,11 @@ function createStreamFixture() {
         '../../components/ui/streamcomponent': { __esModule: true, default: 'StreamComponent' },
         '../../components/ui/streampreload': { __esModule: true, default: 'StreamPreload' },
         '../../components/ui/dialog': { __esModule: true, default: Dialog },
+        '../../lib/gamepaddriver': { __esModule: true, default: function CompactGamepadDriver() {} },
+        '../../lib/mousesensitivitypatch': { setMouseSensitivity: () => {} },
+        '../../lib/keyboardsticks': { applyKeyboardSticks: () => {} },
+        '../../lib/escapekey': { applyEscapeAsHome: () => {}, pressHomeButton: () => {} },
+        '../../lib/streamresolution': { configureStreamResolution: () => {} },
         '../../lib/ipc': { __esModule: true, default: { send: (...args) => {
             sent.push(args)
             if (args[1] === 'startStream') return Promise.resolve('session-id')

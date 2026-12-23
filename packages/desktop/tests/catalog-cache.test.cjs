@@ -79,7 +79,7 @@ test('restores titles from the migrated catalog', async () => {
 })
 
 test('writes refreshed catalog data outside the settings store', async () => {
-    const products = { product: { XCloudTitleId: 'title', ProductTitle: 'Game' } }
+    const products = { product: { XCloudTitleId: 'title', StoreId: 'product', ProductTitle: 'Game' } }
     const stores = { config: { user: { signedIn: true } } }
     const manager = createManager(stores, { products })
     await manager.setCloudTitles({ results: [{ titleId: 'title', details: { productId: 'product' } }] })
