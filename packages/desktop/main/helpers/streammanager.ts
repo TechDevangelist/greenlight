@@ -37,9 +37,9 @@ export default class StreamManager {
         return this._sessions[sessionId]
     }
 
-    startStream(type:string|'home'|'cloud', target){
+    startStream(type:string|'home'|'cloud', target, resolution?:number){
         return new Promise((resolve, reject) => {
-            this.getApi(type).startStream(target).then((playResult:playResult) => {
+            this.getApi(type).startStream(target, resolution).then((playResult:playResult) => {
             // this._application._xCloudApi.startStream(type, target).then((playResult) => {
                 console.log('Streammanager - startStream:', playResult)
 
@@ -77,6 +77,13 @@ export default class StreamManager {
 
                 resolve(result)
             }).catch((error) => {
+                if(error.status === 404 || error.status === 410){
+                    // The session no longer exists on the server (e.g. it ended while the computer was asleep): just forget it.
+                    console.log('Streammanager - stopStream: session already gone on the server:', sessionId, error.status)
+                    delete this._sessions[sessionId]
+                    resolve(undefined)
+                    return
+                }
                 reject(error)
             })
         })
@@ -191,6 +198,8 @@ export default class StreamManager {
                             this.getSession(sessionId).waitingTimes = waitingTimes
                             this.getSession(sessionId).playerState = 'queued'
 
+                        }).catch((error) => {
+                            console.log('Streammanager - error getting waiting times:', sessionId, error)
                         })
                     }
                     

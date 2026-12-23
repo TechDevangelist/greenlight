@@ -1,5 +1,6 @@
 import IpcBase from './base'
 import { defaultSettings } from '../../renderer/context/userContext.defaults'
+import { setMainLanguage } from '../helpers/i18n'
 
 export default class IpcSettings extends IpcBase {
 
@@ -12,6 +13,10 @@ export default class IpcSettings extends IpcBase {
 
             // Perform save
             this._application._store.set('settings', newSettings)
+
+            // Keep native dialogs in the selected language
+            setMainLanguage(newSettings.language)
+
             resolve(newSettings)
         })
     }
@@ -59,7 +64,11 @@ export default class IpcSettings extends IpcBase {
                     settings.app_lowresolution = false
                 }
 
-                this.setSettings(settings)
+                this.setSettings(settings).catch((error) => {
+                    console.error('ERROR: Failed to save low resolution setting:', error)
+                })
+            }).catch((error) => {
+                console.error('ERROR: Failed to retrieve settings:', error)
             })
 
 
