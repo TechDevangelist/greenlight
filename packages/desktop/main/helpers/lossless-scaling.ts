@@ -86,12 +86,17 @@ export const getLosslessScalingStatus = ():LosslessScalingStatus => {
     const libraryDir = path.join(home, '.local', 'lib')
     const libraryPath = path.join(libraryDir, 'liblsfg-vk-layer.so')
     const layerJson = path.join(home, '.local', 'share', 'vulkan', 'implicit_layer.d', 'VkLayer_LSFGVK_frame_generation.json')
+    const deckyPluginPaths = [
+        path.join(home, 'homebrew', 'plugins', 'decky-lsfg-vk'),
+        path.join(home, 'homebrew', 'plugins', 'Decky LSFG-VK'),
+    ]
+    const deckyPluginInstalled = deckyPluginPaths.some((candidate) => fs.existsSync(candidate))
 
     const deckyLsfgInstalled =
         fs.existsSync(libraryPath) &&
         fs.existsSync(layerJson) &&
         fs.existsSync(configPath) &&
-        fs.existsSync(wrapperPath)
+        (deckyPluginInstalled || fs.existsSync(wrapperPath))
 
     const losslessScalingInstalled = losslessScalingPaths.length > 0
     const layerInstalled = deckyLsfgInstalled
