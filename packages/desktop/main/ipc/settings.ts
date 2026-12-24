@@ -1,6 +1,7 @@
 import IpcBase from './base'
 import { defaultSettings } from '../../renderer/context/userContext.defaults'
 import { setMainLanguage } from '../helpers/i18n'
+import { getLosslessScalingStatus } from '../helpers/lossless-scaling'
 
 export default class IpcSettings extends IpcBase {
 
@@ -26,6 +27,10 @@ export default class IpcSettings extends IpcBase {
             const settings = this._application._store.get('settings', defaultSettings) as object
             resolve({...defaultSettings, ...settings})
         })
+    }
+
+    getEnhancementStatus(){
+        return Promise.resolve(getLosslessScalingStatus())
     }
 
     getWebUIStatus(){

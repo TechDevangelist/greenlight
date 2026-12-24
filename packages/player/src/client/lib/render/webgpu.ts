@@ -158,6 +158,16 @@ const FSR_RCAS_SHADER = `
     }
 `;
 
+const PASSTHROUGH_SHADER = `
+    @group(0) @binding(0) var src: texture_2d<f32>;
+    @group(0) @binding(1) var srcSampler: sampler;
+
+    @fragment
+    fn main(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
+        return textureSample(src, srcSampler, uv);
+    }
+`;
+
 export default class WebGpuComponent {
     private _player:xCloudPlayer
 
@@ -173,6 +183,9 @@ export default class WebGpuComponent {
     private _gpuPipeline:GPURenderPipeline | null = null
     private _gpuRcasPipeline:GPURenderPipeline | null = null
     private _gpuRcasBindGroup:GPUBindGroup | null = null
+    private _gpuPassthroughPipeline:GPURenderPipeline | null = null
+    private _gpuPassthroughBindGroup:GPUBindGroup | null = null
+    private _gpuSampler:GPUSampler | null = null
     private _gpuEasuTexture:GPUTexture | null = null
     private _gpuUniformBuffer:GPUBuffer | null = null
     private _resizeObserver:ResizeObserver | null = null
@@ -187,10 +200,13 @@ export default class WebGpuComponent {
     private _renderDelaySamples: number[] = []
 
     // RCAS sharpening in stops (0 = sharpest, 2 = off); FSR default is 0.2
+    private _fsrEnabled: boolean = false
     private _fsrSharpness: number = 0.2
 
-    constructor(player:any){
+    constructor(player:any, options:{fsrEnabled?:boolean; fsrSharpness?:number} = {}){
         this._player = player
+        this._fsrEnabled = options.fsrEnabled === true
+        this._fsrSharpness = typeof options.fsrSharpness === 'number' ? options.fsrSharpness : 0.2
         this._overlay = new Overlay(this, this._player)
     }
 
@@ -277,6 +293,7 @@ export default class WebGpuComponent {
 
                 const easuModule = this._gpuDevice.createShaderModule({ code: FSR_EASU_SHADER });
                 const rcasModule = this._gpuDevice.createShaderModule({ code: FSR_RCAS_SHADER });
+                const passthroughModule = this._gpuDevice.createShaderModule({ code: PASSTHROUGH_SHADER });
 
                 this._gpuUniformBuffer = this._gpuDevice.createBuffer({
                     size: 16,
@@ -304,6 +321,24 @@ export default class WebGpuComponent {
                     },
                     primitive: { topology: "triangle-strip" },
                     layout: "auto",
+                });
+
+                this._gpuPassthroughPipeline = this._gpuDevice.createRenderPipeline({
+                    vertex: { module: vertexModule, entryPoint: "main" },
+                    fragment: {
+                        module: passthroughModule,
+                        entryPoint: "main",
+                        targets: [{ format }]
+                    },
+                    primitive: { topology: "triangle-strip" },
+                    layout: "auto",
+                });
+
+                this._gpuSampler = this._gpuDevice.createSampler({
+                    magFilter: "linear",
+                    minFilter: "linear",
+                    addressModeU: "clamp-to-edge",
+                    addressModeV: "clamp-to-edge",
                 });
 
                 // Process video frames from the MediaStream
@@ -435,34 +470,49 @@ export default class WebGpuComponent {
                 [frame.codedWidth, frame.codedHeight]
             );
 
-            // Pass 1: EASU upscale into the intermediate texture
             const commandEncoder = this._gpuDevice.createCommandEncoder();
-            const easuPass = commandEncoder.beginRenderPass({
-                colorAttachments: [{
-                    view: this._gpuEasuTexture.createView(),
-                    loadOp: 'clear',
-                    storeOp: 'store',
-                    clearValue: { r: 0, g: 0, b: 0, a: 1 },
-                }],
-            });
-            easuPass.setPipeline(this._gpuPipeline);
-            easuPass.setBindGroup(0, this._gpuBindGroup);
-            easuPass.draw(4);
-            easuPass.end();
+            if (!this._fsrEnabled) {
+                const passthroughPass = commandEncoder.beginRenderPass({
+                    colorAttachments: [{
+                        view: this._gpuContext.getCurrentTexture().createView(),
+                        loadOp: 'clear',
+                        storeOp: 'store',
+                        clearValue: { r: 0, g: 0, b: 0, a: 1 },
+                    }],
+                });
+                passthroughPass.setPipeline(this._gpuPassthroughPipeline);
+                passthroughPass.setBindGroup(0, this._gpuPassthroughBindGroup);
+                passthroughPass.draw(4);
+                passthroughPass.end();
+            } else {
+                // Pass 1: EASU upscale into the intermediate texture
+                const easuPass = commandEncoder.beginRenderPass({
+                    colorAttachments: [{
+                        view: this._gpuEasuTexture.createView(),
+                        loadOp: 'clear',
+                        storeOp: 'store',
+                        clearValue: { r: 0, g: 0, b: 0, a: 1 },
+                    }],
+                });
+                easuPass.setPipeline(this._gpuPipeline);
+                easuPass.setBindGroup(0, this._gpuBindGroup);
+                easuPass.draw(4);
+                easuPass.end();
 
-            // Pass 2: RCAS sharpen onto the canvas
-            const rcasPass = commandEncoder.beginRenderPass({
-                colorAttachments: [{
-                    view: this._gpuContext.getCurrentTexture().createView(),
-                    loadOp: 'clear',
-                    storeOp: 'store',
-                    clearValue: { r: 0, g: 0, b: 0, a: 1 },
-                }],
-            });
-            rcasPass.setPipeline(this._gpuRcasPipeline);
-            rcasPass.setBindGroup(0, this._gpuRcasBindGroup);
-            rcasPass.draw(4);
-            rcasPass.end();
+                // Pass 2: RCAS sharpen onto the canvas
+                const rcasPass = commandEncoder.beginRenderPass({
+                    colorAttachments: [{
+                        view: this._gpuContext.getCurrentTexture().createView(),
+                        loadOp: 'clear',
+                        storeOp: 'store',
+                        clearValue: { r: 0, g: 0, b: 0, a: 1 },
+                    }],
+                });
+                rcasPass.setPipeline(this._gpuRcasPipeline);
+                rcasPass.setBindGroup(0, this._gpuRcasBindGroup);
+                rcasPass.draw(4);
+                rcasPass.end();
+            }
 
             this._gpuDevice.queue.submit([commandEncoder.finish()]);
 
@@ -506,7 +556,10 @@ export default class WebGpuComponent {
 
     // (Re)creates the canvas-sized EASU target and the bind groups that depend on it or the video texture
     private updateTargets() {
-        if (!this._gpuDevice || !this._element || !this._gpuVideoTexture || !this._gpuPipeline || !this._gpuRcasPipeline || !this._gpuUniformBuffer) {
+        if (!this._gpuDevice || !this._element || !this._gpuVideoTexture ||
+            !this._gpuPipeline || !this._gpuRcasPipeline ||
+            !this._gpuPassthroughPipeline || !this._gpuSampler ||
+            !this._gpuUniformBuffer) {
             return
         }
 
@@ -537,6 +590,14 @@ export default class WebGpuComponent {
             entries: [
                 { binding: 0, resource: this._gpuEasuTexture.createView() },
                 { binding: 1, resource: { buffer: this._gpuUniformBuffer } },
+            ]
+        })
+
+        this._gpuPassthroughBindGroup = this._gpuDevice.createBindGroup({
+            layout: this._gpuPassthroughPipeline.getBindGroupLayout(0),
+            entries: [
+                { binding: 0, resource: this._gpuVideoTexture.createView() },
+                { binding: 1, resource: this._gpuSampler },
             ]
         })
     }

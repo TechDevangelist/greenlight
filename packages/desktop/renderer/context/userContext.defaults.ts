@@ -38,6 +38,11 @@ export const defaultSettings = {
     },
     input_newgamepad: false,
     app_lowresolution: false,
+    app_ui_scale: 1.5,
+    fsr_enabled: false,
+    fsr_sharpness: 0.2,
+    frame_generation_enabled: false,
+    frame_generation_multiplier: 2,
 
     video_enabled: true,
     audio_enabled: true,

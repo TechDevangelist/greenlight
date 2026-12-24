@@ -30,7 +30,7 @@ export default class xCloudPlayer {
     private _videoComponent: VideoComponent | WebGpuComponent | undefined
     private _audioComponent: AudioComponent | undefined
 
-    constructor(elementId: string) {
+    constructor(elementId: string, options:any = {}) {
         console.log('xCloudPlayer constructing...');
 
         this._elementId = elementId;
@@ -42,7 +42,10 @@ export default class xCloudPlayer {
 
             if(event.track.kind === 'video'){
                 // this._videoComponent = new VideoComponent(this)
-                this._videoComponent = new WebGpuComponent(this)
+                this._videoComponent = new WebGpuComponent(this, {
+                    fsrEnabled: options.fsr_enabled === true,
+                    fsrSharpness: typeof options.fsr_sharpness === 'number' ? options.fsr_sharpness : 0.2,
+                })
                 this._videoComponent.create(event.streams[0])
 
             } else if(event.track.kind === 'audio'){

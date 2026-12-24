@@ -3,6 +3,36 @@
 dir=$(dirname -- "$0")
 args=("$@")
 
+if [[ ${GREENLIGHT_HANDHELD_COMPAT:-1} != 0 && -n ${SteamAppId:-} && -n ${GAMESCOPE_WAYLAND_DISPLAY:-} && -z ${GREENLIGHT_UI_SCALE:-} ]]; then
+    if command -v python3 >/dev/null; then
+        scale=""
+        config_dirs=(
+            "${XDG_CONFIG_HOME:-$HOME/.config}/greenlight-desktop"
+            "$HOME/.config/Greenlight"
+            "$HOME/.config/greenlight"
+        )
+        for config_dir in "${config_dirs[@]}"; do
+            [[ -f "$config_dir/config.json" ]] || continue
+            scale=$(python3 - "$config_dir/config.json" <<'PY'
+import json
+import sys
+
+try:
+    with open(sys.argv[1], "r", encoding="utf-8") as handle:
+        data = json.load(handle)
+    scale = data.get("settings", {}).get("app_ui_scale", data.get("app_ui_scale"))
+    if scale in (1, 1.5, 2):
+        print(scale)
+except Exception:
+    pass
+PY
+)
+            [[ -n "$scale" ]] && break
+        done
+        [[ -n "$scale" ]] && export GREENLIGHT_UI_SCALE="$scale"
+    fi
+fi
+
 if [[ ${GREENLIGHT_HANDHELD_COMPAT:-1} != 0 && -n ${SteamAppId:-} && -n ${GAMESCOPE_WAYLAND_DISPLAY:-} ]]; then
     if [[ ${GREENLIGHT_STEAM_OVERLAY:-0} != 1 && -n ${LD_PRELOAD:-} ]]; then
         read -r -a preload <<< "${LD_PRELOAD//:/ }"
@@ -70,7 +100,9 @@ if [[ ${GREENLIGHT_HANDHELD_COMPAT:-1} != 0 && -n ${SteamAppId:-} && -n ${GAMESC
             if (( fullscreen && !scale )) && command -v xrandr >/dev/null; then
                 dimensions=$(LC_ALL=C xrandr --current 2>/dev/null | sed -nE 's/^Screen [0-9]+:.*current ([0-9]+) x ([0-9]+).*/\1 \2/p')
                 read -r width height <<< "$dimensions"
-                if [[ ${height:-} =~ ^[0-9]+$ ]] && (( height > 720 )); then
+                if [[ ${GREENLIGHT_UI_SCALE:-} =~ ^(1|1\.5|2)$ ]]; then
+                    args+=("--force-device-scale-factor=$GREENLIGHT_UI_SCALE")
+                elif [[ ${height:-} =~ ^[0-9]+$ ]] && (( height > 720 )); then
                     factor=$(awk -v h="$height" 'BEGIN { s = h / 720; if (s > 2) s = 2; printf "%.2f", s }')
                     args+=("--force-device-scale-factor=$factor")
                 fi

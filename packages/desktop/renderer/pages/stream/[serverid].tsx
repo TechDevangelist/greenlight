@@ -197,6 +197,8 @@ function Stream() {
                                 input_mousekeyboard: settings.input_mousekeyboard || false,
                                 input_legacykeyboard: !(settings.input_newgamepad || settings.input_mousekeyboard),
                                 input_driver: new CompactGamepadDriver(),
+                                fsr_enabled: settings.fsr_enabled || false,
+                                fsr_sharpness: settings.fsr_sharpness || 0.2,
                                 input_mousekeyboard_config: settings.input_mousekeyboard_config !== undefined ? {
                                     _keymapping: settings.input_mousekeyboard_config,
                                 } : undefined as any,
