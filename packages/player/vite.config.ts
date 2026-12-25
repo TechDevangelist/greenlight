@@ -12,6 +12,10 @@ export default defineConfig({
       outDir: 'dist',
       rollupTypes: true,
       entryRoot: 'src/client',
+      compilerOptions: {
+        strict: false,
+        skipLibCheck: true,
+      },
     }),
   ],
   build: {

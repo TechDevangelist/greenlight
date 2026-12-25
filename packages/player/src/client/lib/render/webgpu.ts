@@ -175,7 +175,7 @@ export default class WebGpuComponent {
     private _overlay:Overlay
     private _isActive: boolean = true
 
-    private _gpuReader:GPUCanvasContext | undefined
+    private _gpuReader:ReadableStreamDefaultReader<VideoFrame> | undefined
     private _gpuVideoTexture:GPUTexture | null = null
     private _gpuDevice:GPUDevice | null = null
     private _gpuContext:GPUCanvasContext | null = null
@@ -235,7 +235,7 @@ export default class WebGpuComponent {
             }
             console.log('WebGPU adapter:', adapter);
             adapter.requestDevice().then((device:any) => {
-                const context = videoElement.getContext("webgpu");
+                const context = videoElement.getContext("webgpu") as unknown as GPUCanvasContext | null;
                 if (!context) {
                     console.error('Failed to get WebGPU context');
                     return;

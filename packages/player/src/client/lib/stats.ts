@@ -1,7 +1,4 @@
-import xCloudPlayer from '../player'
-
 export default class Stats {
-    private _player: xCloudPlayer
     private _peerConnection:RTCPeerConnection
 
     _videoCodec:string = ''
@@ -18,8 +15,7 @@ export default class Stats {
     _remoteIsIpv6 = false
     _activeRemoteCandidate:string = ''
 
-    constructor(player:xCloudPlayer) {
-        this._player = player
+    constructor(player:{ _peerConnection: RTCPeerConnection }) {
         this._peerConnection = player._peerConnection
 
         setInterval(this.loop.bind(this), 1000)
