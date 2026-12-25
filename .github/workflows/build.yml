@@ -274,7 +274,7 @@ jobs:
         with:
           name: greenlight-linux.AppImage
           path: |
-            packages/desktop/dist/*.AppImage
+            packages/desktop-v3/dist/*.AppImage
         if: matrix.os == 'ubuntu-latest' && contains(github.event.head_commit.message, '[build]')
 
       - name: Publish Linux DEB
@@ -282,7 +282,7 @@ jobs:
         with:
           name: greenlight-linux.deb
           path: |
-            packages/desktop/dist/*.deb
+            packages/desktop-v3/dist/*.deb
         if: matrix.os == 'ubuntu-latest' && contains(github.event.head_commit.message, '[build]')
 
       - name: Publish Mac DMG
@@ -290,7 +290,7 @@ jobs:
         with:
           name: greenlight-macos.dmg
           path: |
-            packages/desktop/dist/*.dmg
+            packages/desktop-v3/dist/*.dmg
         if: matrix.os == 'macos-latest' && contains(github.event.head_commit.message, '[build]')
 
       - name: Publish Windows EXE
@@ -298,7 +298,7 @@ jobs:
         with:
           name: greenlight-win.zip
           path: |
-            packages/desktop/dist/*.exe
+            packages/desktop-v3/dist/*.exe
         if: matrix.os == 'windows-latest' && contains(github.event.head_commit.message, '[build]')
 
   release_arm64:
