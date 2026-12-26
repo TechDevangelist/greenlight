@@ -275,9 +275,8 @@ jobs:
         with:
           package_root: packages/desktop
           github_token: ${{ secrets.github_token }}
-          # If the commit is tagged with a version (e.g. "v1.0.0"),
-          # release the app after building
-          release: ${{ startsWith(github.ref, 'refs/tags/v2') }}
+          release: false
+          args: "--publish never"
 
       - name: Publish Linux AppImage
         uses: actions/upload-artifact@v7
@@ -285,7 +284,7 @@ jobs:
           name: greenlight-linux.AppImage
           path: |
             packages/desktop/dist/*.AppImage
-        if: matrix.os == 'ubuntu-latest' && contains(github.event.head_commit.message, '[build]')
+        if: matrix.os == 'ubuntu-latest' && (contains(github.event.head_commit.message, '[build]') || startsWith(github.ref, 'refs/tags/v2'))
 
       - name: Publish Linux DEB
         uses: actions/upload-artifact@v7
@@ -293,7 +292,7 @@ jobs:
           name: greenlight-linux.deb
           path: |
             packages/desktop/dist/*.deb
-        if: matrix.os == 'ubuntu-latest' && contains(github.event.head_commit.message, '[build]')
+        if: matrix.os == 'ubuntu-latest' && (contains(github.event.head_commit.message, '[build]') || startsWith(github.ref, 'refs/tags/v2'))
 
       - name: Publish Mac DMG
         uses: actions/upload-artifact@v7
@@ -309,7 +308,7 @@ jobs:
           name: greenlight-win.zip
           path: |
             packages/desktop/dist/*.exe
-        if: matrix.os == 'windows-latest' && contains(github.event.head_commit.message, '[build]')
+        if: matrix.os == 'windows-latest' && (contains(github.event.head_commit.message, '[build]') || startsWith(github.ref, 'refs/tags/v2'))
 
   release_arm64:
     name: "V2: Build Linux ARM64 AppImage"
@@ -596,25 +595,24 @@ jobs:
         with:
           package_root: packages/desktop-v3
           github_token: ${{ secrets.github_token }}
-          # If the commit is tagged with a version (e.g. "v1.0.0"),
-          # release the app after building
-          release: ${{ startsWith(github.ref, 'refs/tags/v3') }}
+          release: false
+          args: "--publish never"
 
       - name: Publish Linux AppImage
         uses: actions/upload-artifact@v7
         with:
-          name: greenlight-linux.AppImage
+          name: greenlight-v3-linux.AppImage
           path: |
             packages/desktop-v3/dist/*.AppImage
-        if: matrix.os == 'ubuntu-latest' && contains(github.event.head_commit.message, '[build]')
+        if: matrix.os == 'ubuntu-latest' && (contains(github.event.head_commit.message, '[build]') || startsWith(github.ref, 'refs/tags/v3'))
 
       - name: Publish Linux DEB
         uses: actions/upload-artifact@v7
         with:
-          name: greenlight-linux.deb
+          name: greenlight-v3-linux.deb
           path: |
             packages/desktop-v3/dist/*.deb
-        if: matrix.os == 'ubuntu-latest' && contains(github.event.head_commit.message, '[build]')
+        if: matrix.os == 'ubuntu-latest' && (contains(github.event.head_commit.message, '[build]') || startsWith(github.ref, 'refs/tags/v3'))
 
       - name: Publish Mac DMG
         uses: actions/upload-artifact@v7
@@ -627,10 +625,10 @@ jobs:
       - name: Publish Windows EXE
         uses: actions/upload-artifact@v7
         with:
-          name: greenlight-win.zip
+          name: greenlight-v3-win.zip
           path: |
             packages/desktop-v3/dist/*.exe
-        if: matrix.os == 'windows-latest' && contains(github.event.head_commit.message, '[build]')
+        if: matrix.os == 'windows-latest' && (contains(github.event.head_commit.message, '[build]') || startsWith(github.ref, 'refs/tags/v3'))
 
   release_unofficial_notice:
     name: "Publish unofficial release notice"
@@ -641,6 +639,55 @@ jobs:
       contents: write
 
     steps:
+      - name: Download V2 Linux AppImage
+        uses: actions/download-artifact@v7
+        continue-on-error: true
+        with:
+          name: greenlight-linux.AppImage
+          path: release-assets/v2
+
+      - name: Download V2 Linux DEB
+        uses: actions/download-artifact@v7
+        continue-on-error: true
+        with:
+          name: greenlight-linux.deb
+          path: release-assets/v2
+
+      - name: Download V2 Windows installer
+        uses: actions/download-artifact@v7
+        continue-on-error: true
+        with:
+          name: greenlight-win.zip
+          path: release-assets/v2
+
+      - name: Download V2 ARM64 AppImage
+        uses: actions/download-artifact@v7
+        continue-on-error: true
+        with:
+          name: greenlight-linux-arm64.AppImage
+          path: release-assets/v2-arm64
+
+      - name: Download V3 Linux AppImage
+        uses: actions/download-artifact@v7
+        continue-on-error: true
+        with:
+          name: greenlight-v3-linux.AppImage
+          path: release-assets/v3
+
+      - name: Download V3 Linux DEB
+        uses: actions/download-artifact@v7
+        continue-on-error: true
+        with:
+          name: greenlight-v3-linux.deb
+          path: release-assets/v3
+
+      - name: Download V3 Windows installer
+        uses: actions/download-artifact@v7
+        continue-on-error: true
+        with:
+          name: greenlight-v3-win.zip
+          path: release-assets/v3
+
       - name: Publish release with unofficial disclaimer
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -648,6 +695,11 @@ jobs:
         run: |
           gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
             gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --title "Greenlight $RELEASE_TAG — TechDevangelist unofficial build" --notes-file -
+          shopt -s nullglob
+          gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+            release-assets/v2/* \
+            release-assets/v2-arm64/* \
+            release-assets/v3/* 2>/dev/null || true
           gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
             --title "Greenlight $RELEASE_TAG — TechDevangelist unofficial build" \
             --draft=false \

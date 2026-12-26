@@ -11,8 +11,7 @@ files:
     filter:
       - package.json
       - app
-publish:
-- github
+publish: null
 
 
 # Mac OS configuration
