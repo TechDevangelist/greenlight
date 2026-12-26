@@ -105,7 +105,7 @@ Click on the Xbox logo at the top-left. It will ask you to confirm to close the 
 
 Clone the repository:
 
-    git clone https://github.com/unknownskl/greenlight.git
+    git clone https://github.com/TechDevangelist/greenlight.git
     cd greenlight
 
 Install dependencies:

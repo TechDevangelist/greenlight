@@ -3,6 +3,7 @@ name: Build Workflow
 on:
   push:
     branches:
+      - main-techdevangelist
       - main-v2
       - feature/*
     tags:
@@ -13,6 +14,7 @@ on:
       - '.github/workflows/*.yml'
   pull_request:
     branches:
+      - main-techdevangelist
       - main-v2
     paths:
       - 'packages/**'
@@ -218,7 +220,8 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v2')
         with:
           files: greenlight.flatpak
-          draft: true
+          draft: false
+          prerelease: true
           body: |
             **Unofficial TechDevangelist build of Greenlight.**
 
@@ -374,7 +377,8 @@ jobs:
         with:
           files: packages/desktop/dist/*-arm64.AppImage
           fail_on_unmatched_files: true
-          draft: true
+          draft: false
+          prerelease: true
           body: |
             **Unofficial TechDevangelist build of Greenlight.**
 
@@ -535,7 +539,8 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v3')
         with:
           files: greenlight.flatpak
-          draft: true
+          draft: false
+          prerelease: true
           body: |
             **Unofficial TechDevangelist build of Greenlight V3.**
 
@@ -627,6 +632,28 @@ jobs:
             packages/desktop-v3/dist/*.exe
         if: matrix.os == 'windows-latest' && contains(github.event.head_commit.message, '[build]')
 
+  release_unofficial_notice:
+    name: "Publish unofficial release notice"
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [release, release_arm64, flatpak, release_v3, flatpak_v3]
+    permissions:
+      contents: write
+
+    steps:
+      - name: Publish release with unofficial disclaimer
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --title "Greenlight $RELEASE_TAG — TechDevangelist unofficial build" --notes-file -
+          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --title "Greenlight $RELEASE_TAG — TechDevangelist unofficial build" \
+            --draft=false \
+            --prerelease \
+            --notes "**Unofficial TechDevangelist build of Greenlight.** This release is maintained independently and is not an official UnknownSKL Greenlight release. It includes ARM64/ArmadaOS handheld compatibility work, optional FSR 1.0, selectable UI scaling, and Lossless Scaling/LSFG-VK detection. Third-party Lossless Scaling DLLs and models are not bundled."
+
   ###
   # Build Docs
   ###
@@ -674,7 +701,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     needs: build_docs
-    if: github.ref == 'refs/heads/main-v2'
+    if: github.ref == 'refs/heads/main-techdevangelist'
     permissions:
       pages: write
       id-token: write
