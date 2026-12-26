@@ -3,8 +3,12 @@ import Head from 'next/head'
 
 import SettingsSidebar from '../../components/settings/sidebar'
 import Card from '../../components/ui/card'
+import Button from '../../components/ui/button'
 
 import { useSettings } from '../../context/userContext'
+import { defaultSettings } from '../../context/userContext.defaults'
+import { STICK_KEYS } from '../../lib/stickkeys'
+import { MOUSE_SENSITIVITY_MAX, MOUSE_SENSITIVITY_MIN, normalizeMouseSensitivity } from '../../lib/mousesensitivity'
 
 import { useTranslation } from 'react-i18next'
 
@@ -18,7 +22,7 @@ function invert(obj) {
 
 function KeySettings({keyConfigs, setKeyConfig}) {
     const { t } = useTranslation()
-    const mappableButtons = ['DPadUp', 'DPadDown', 'DPadLeft', 'DPadRight', 'A', 'B', 'X', 'Y', 'View', 'Menu', 'Nexus', 'LeftShoulder', 'RightShoulder', 'LeftTrigger', 'RightTrigger', 'LeftThumb', 'RightThumb']
+    const mappableButtons = ['DPadUp', 'DPadDown', 'DPadLeft', 'DPadRight', 'A', 'B', 'X', 'Y', 'View', 'Menu', 'Nexus', 'LeftShoulder', 'RightShoulder', 'LeftTrigger', 'RightTrigger', 'LeftThumb', 'RightThumb', ...STICK_KEYS]
     // console.log('KEYS:', keyConfigs, mappableButtons)
     keyConfigs = invert(keyConfigs)
     return <p>
@@ -66,15 +70,18 @@ function KeySettings({keyConfigs, setKeyConfig}) {
                             break
                         case 'Nexus':
                             fullBtnText = t('settings.input.nexus')
+                            break
                         default:
-                            fullBtnText = btn
+                            // The directions of the sticks have one string each: leftStickUp, rightStickLeft, ...
+                            fullBtnText = STICK_KEYS.includes(btn) ? t(`settings.input.${btn.charAt(0).toLowerCase()}${btn.slice(1)}`) : btn
                             break
                     }
 
                     return <p key={btn}>
                         <label>{fullBtnText}</label>
-                        <label style={{minWidth: 0}}>
+                        <label style={{minWidth: 0, display: 'flex', alignItems: 'center', gap: '8px'}}>
                             <input type='text' className='text' onKeyUp={(e) => setKeyConfig(btn, e)} value={keyConfigs[btn] ?? t('settings.input.none')}/>
+                            { keyConfigs[btn] !== undefined ? <Button label={<i className="fa-solid fa-xmark"></i>} title={t('settings.input.none')} className='btn-small' onClick={() => setKeyConfig(btn, { key: 'Escape', target: { blur: () => undefined } })}></Button> : '' }
                         </label>
                     </p>
                 }
@@ -116,17 +123,32 @@ function SettingsInput() {
         })
     }
 
+    // "Keyboard to Gamepad" is the opposite of input_newgamepad. It conflicts with Mouse & Keyboard (every key would act twice),
+    // so at most one of the two is on: turning one on turns the other off, turning one off leaves both off.
+    const keyboardToGamepad = !settings.input_newgamepad && !settings.input_mousekeyboard
+
     function setMKBInput(){
+        const enable = !settings.input_mousekeyboard
+
         setSettings({
             ...settings,
-            input_mousekeyboard: (! settings.input_mousekeyboard),
+            input_mousekeyboard: enable,
+            input_newgamepad: enable || !keyboardToGamepad,
+        })
+    }
+
+    function setMouseSensitivityInput(e){
+        setSettings({
+            ...settings,
+            input_mouse_sensitivity: normalizeMouseSensitivity(Number(e.target.value)),
         })
     }
 
     function setLegacyInput(){
         setSettings({
             ...settings,
-            input_newgamepad: (! settings.input_newgamepad),
+            input_newgamepad: keyboardToGamepad,
+            input_mousekeyboard: keyboardToGamepad ? settings.input_mousekeyboard : false,
         })
     }
 
@@ -154,6 +176,21 @@ function SettingsInput() {
         })
     }
 
+    function resetDefaults(){
+        if(!confirm(t('settings.common.resetDefaultsConfirm'))) return
+
+        const cfg = { ...defaultSettings.input_mousekeyboard_config }
+        setControllerKeys(cfg)
+        setSettings({
+            ...settings,
+            controller_vibration: defaultSettings.controller_vibration,
+            input_touch: defaultSettings.input_touch,
+            input_mousekeyboard: defaultSettings.input_mousekeyboard,
+            input_newgamepad: defaultSettings.input_newgamepad,
+            input_mousekeyboard_config: cfg,
+        })
+    }
+
     return (
         <React.Fragment>
             <Head>
@@ -166,32 +203,44 @@ function SettingsInput() {
 
                     <p>
                         <label>{t('settings.input.enableVibration')}</label>
-                        <label style={{ minWidth: 0 }}>
-                            <input type='checkbox' onChange={ setControllerVibration } checked={settings.controller_vibration} />&nbsp; ({ settings.controller_vibration ? t('settings.input.enabledLabel') : t('settings.input.disabledLabel')})
-                        </label>
+                        <span style={{ minWidth: 0 }}>
+                            <input type='checkbox' aria-label={t('settings.input.enableVibration')} onChange={ setControllerVibration } checked={settings.controller_vibration} />
+                        </span>
                     </p>
 
                     <p>
                         <label>{t('settings.input.enableTouch')}</label>
-                        <label style={{ minWidth: 0 }}>
-                            <input type='checkbox' onChange={ setTouchInput } checked={settings.input_touch} />&nbsp; ({ settings.input_touch ? t('settings.input.enabledLabel') : t('settings.input.disabledLabel')})
-                        </label>
+                        <span style={{ minWidth: 0 }}>
+                            <input type='checkbox' aria-label={t('settings.input.enableTouch')} onChange={ setTouchInput } checked={settings.input_touch} />
+                        </span>
                     </p>
 
                     <p>
                         <label>{t('settings.input.enableMouseKeyboard')}</label>
-                        <label style={{ minWidth: 0 }}>
-                            <input type='checkbox' onChange={ setMKBInput } checked={settings.input_mousekeyboard} />&nbsp; ({ settings.input_mousekeyboard ? t('settings.input.enabledLabel') : t('settings.input.disabledLabel')})
-                        </label> <br />
-                        { (!settings.input_newgamepad && settings.input_mousekeyboard) ? <small style={{ color: 'orange' }}>{t('settings.input.legacyWarning')}</small> : '' }
+                        <span style={{ minWidth: 0 }}>
+                            <input type='checkbox' aria-label={t('settings.input.enableMouseKeyboard')} onChange={ setMKBInput } checked={settings.input_mousekeyboard} />
+                        </span>
                     </p>
 
                     <p>
                         <label>{t('settings.input.enableLegacy')}</label>
-                        <label style={{ minWidth: 0 }}>
-                            <input type='checkbox' onChange={ setLegacyInput } checked={!settings.input_newgamepad} />&nbsp; ({ !settings.input_newgamepad ? t('settings.input.enabledLabel') : t('settings.input.disabledLabel')})
-                        </label><br />
+                        <span style={{ minWidth: 0 }}>
+                            <input type='checkbox' aria-label={t('settings.input.enableLegacy')} onChange={ setLegacyInput } checked={keyboardToGamepad} />
+                        </span><br />
                         <small>{t('settings.input.enableLegacyDescription')}</small>
+                    </p>
+
+                    <p>
+                        <small>{t('settings.input.legacyWarning')}</small>
+                    </p>
+                </Card>
+
+                <Card hidden={ !settings.input_mousekeyboard }>
+                    <p>
+                        <label>{t('settings.input.mouseSensitivity')}</label>
+                        <input type='range' min={ MOUSE_SENSITIVITY_MIN } max={ MOUSE_SENSITIVITY_MAX } step='1' value={ normalizeMouseSensitivity(settings.input_mouse_sensitivity) } onChange={ setMouseSensitivityInput } />
+                        ({ normalizeMouseSensitivity(settings.input_mouse_sensitivity) }%)<br />
+                        <small>{t('settings.input.mouseSensitivityDescription')}</small>
                     </p>
                 </Card>
 
@@ -202,23 +251,31 @@ function SettingsInput() {
 
                     <div>
                         {
-                            navigator.getGamepads().map((item, index) => {
-                                return (
-                                    <p key={ index }>
-                                #{ index+1 } &nbsp;
+                            (() => {
+                                const connectedGamepads = Array.from(navigator.getGamepads()).filter((item) => item?.connected)
 
-                                        { (item) ?
-                                            item.id + ' ' + t('settings.input.axesLabel') + ': ' + item.axes.length + ', ' + t('settings.input.buttonsLabel') + ': ' + item.buttons.length + ', ' + t('settings.input.rumbleLabel') + ': ' + ((item.vibrationActuator !== null) ? (item.vibrationActuator as any).type : t('settings.input.notSupportedLabel'))
-                                            : t('settings.input.noControllerDetected')
-                                        }
-                                    </p>
-                                )
-                            })
+                                if (connectedGamepads.length === 0) {
+                                    return <p>{t('settings.input.noControllerDetected')}</p>
+                                }
+
+                                return [0, 1, 2, 3].map((slot) => {
+                                    const item = connectedGamepads[slot]
+                                    return (
+                                        <p key={ slot }>
+                                            #{ slot + 1 } &nbsp;
+                                            { (item) ?
+                                                item.id + ' ' + t('settings.input.axesLabel') + ': ' + item.axes.length + ', ' + t('settings.input.buttonsLabel') + ': ' + item.buttons.length + ', ' + t('settings.input.rumbleLabel') + ': ' + ((item.vibrationActuator !== null) ? (item.vibrationActuator as any).type : t('settings.input.notSupportedLabel'))
+                                                : t('settings.input.noControllerDetected')
+                                            }
+                                        </p>
+                                    )
+                                })
+                            })()
                         }
                     </div>
                 </Card>
 
-                <Card hidden={ settings.input_newgamepad }>
+                <Card hidden={ !keyboardToGamepad }>
                     <h1>{t('settings.input.keyboardMappingsTitle')}</h1>
                     <p>
                         {
@@ -226,6 +283,10 @@ function SettingsInput() {
                         }
                     </p>
                 </Card>
+
+                <p style={{ textAlign: 'right' }}>
+                    <Button onClick={ resetDefaults } className='btn-small' label={ t('settings.common.resetDefaultsBtn') }></Button>
+                </p>
             </SettingsSidebar>
 
 

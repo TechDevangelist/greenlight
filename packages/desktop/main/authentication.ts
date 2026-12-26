@@ -1,10 +1,12 @@
-import { session, dialog } from 'electron'
 import { createWindow } from './helpers'
 import Application from './application'
 import { Msal } from 'xal-node'
 import AuthTokenStore from './helpers/tokenstore'
 import i18n from 'i18next';
 
+// After a refresh, tokens refused within this time are not renewed again: the refused call was sent before
+// the refresh, or new tokens do not help (this avoids hitting the authentication servers on every call).
+const REFRESH_COOLDOWN = 30*1000
 
 export default class Authentication {
     _application:Application
@@ -18,6 +20,10 @@ export default class Authentication {
     _isAuthenticating:boolean = false
     _isAuthenticated:boolean = false
     _appLevel:number = 0
+    _deviceCodeMessage:string | null = null
+
+    _refreshPromise:Promise<void>|undefined
+    _lastRefresh = 0
 
     private t = i18n.t.bind(i18n);
 
@@ -91,21 +97,45 @@ export default class Authentication {
 
             }).catch((error) => {
                 this._application.log('authenticationV2', __filename+'[getTokens()] Failed to retrieve web tokens:', error)
-                dialog.showMessageBox({
-                    message: this.t('errors.failedToRetrieveWebTokens') + ' ' + JSON.stringify(error),
-                    type: 'error',
-                })
+                this._application.showError([{ key: 'errors.failedToRetrieveWebTokens' }, { text: ' ' + JSON.stringify(error) }])
             })
 
         }).catch((err) => {
             this._application.log('authenticationV2', '[startSilentFlow()] Failed to retrieve streaming tokens:', err)
-            dialog.showMessageBox({
-                message: "Failed to retrieve streaming tokens. Please sign in again.",
-                type: 'error',
-            })
+            this._application.showError([
+                { key: 'errors.failedToRetrieveStreamingTokens' },
+                { text: ' ' + JSON.stringify(err) },
+            ])
             // @TODO: If we fail to get streaming tokens, we should probably start the auth flow to let the user re-authenticate and get new tokens.
             this.startAuthflow()
         })
+    }
+
+    // Gets new streaming and web tokens (xal-node renews the expired upstream tokens on its own) and gives them to the API clients.
+    // Callers that arrive while a refresh is running share it.
+    refreshApiTokens():Promise<void> {
+        if(this._refreshPromise !== undefined){
+            return this._refreshPromise
+        }
+
+        if(Date.now() - this._lastRefresh < REFRESH_COOLDOWN){
+            this._application.log('authenticationV2', '[refreshApiTokens()] Tokens were refreshed moments ago, not refreshing again')
+            return Promise.resolve()
+        }
+
+        this._application.log('authenticationV2', '[refreshApiTokens()] Refreshing API tokens...')
+
+        this._refreshPromise = this.getStreamingToken().then((streamingTokens) => {
+            return this._msal.getWebToken().then((webToken) => {
+                this._application.setApiTokens(streamingTokens, webToken, true)
+                this._lastRefresh = Date.now()
+                this._application.log('authenticationV2', '[refreshApiTokens()] API tokens refreshed')
+            })
+        }).finally(() => {
+            this._refreshPromise = undefined
+        })
+
+        return this._refreshPromise
     }
 
     startAuthflow(){
@@ -122,29 +152,35 @@ export default class Authentication {
         this._msal.doDeviceCodeAuth().then((data) => {
             this._application.log('authenticationV2', '[startAuthflow()] Starting devicecode auth:', data)
 
-            dialog.showMessageBox({
-                message: data.message+' Click OK to continue after entering code.',
-                type: 'info',
-            })
+            this.setDeviceCodeMessage(data.message)
 
             this._isAuthenticating = true
 
             this._msal.doPollForDeviceCodeAuth(data.device_code).then((token) => {
                 this._application.log('authenticationV2', '[startAuthflow()] Devicecode authentication successful:', token)
-
+                this.setDeviceCodeMessage(null)
                 this.getTokens()
 
             }).catch((error) => {
                 this._application.log('authenticationV2', '[startAuthflow()] Error during devicecode polling auth:', error)
-                dialog.showErrorBox('Error', 'Failed to perform MSAL authentixation: ' + JSON.stringify(error))
+                this.setDeviceCodeMessage(null)
+                this._application.showError([{ text: 'Failed to perform MSAL authentixation: ' + JSON.stringify(error) }])
 
                 this._isAuthenticating = false
             })
 
         }).catch((error) => {
             this._application.log('authenticationV2', '[startAuthflow()] Error during devicecode auth:', error)
-            dialog.showErrorBox('Error', this.t('errors.errorAuthentificationUser') + ' ' + JSON.stringify(error))
+            this._application.showError([{ key: 'errors.errorAuthentificationUser' }, { text: ' ' + JSON.stringify(error) }])
         })
+    }
+
+    setDeviceCodeMessage(message:string | null){
+        this._deviceCodeMessage = message
+        const window = this._application._mainWindow
+        if(window && !window.isDestroyed()){
+            window.webContents.send('device-code', message)
+        }
     }
 
     openAuthWindow(url){

@@ -1,7 +1,9 @@
 import React from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/router'
 import Ipc from '../lib/ipc'
 import { useTranslation } from 'react-i18next'
+import Dialog from './ui/dialog'
 
 // import { ipcRenderer } from 'electron'
 
@@ -17,10 +19,11 @@ function Header({
     level = 0,
 }: HeaderProps) {
     const { t } = useTranslation()
+    const router = useRouter()
 
     // console.log('level:', level)
-    const [activeIndex, setActiveIndex] = React.useState(0);
     const [headerLinks, setHeaderLinks] = React.useState([]);
+    const [showQuitDialog, setShowQuitDialog] = React.useState(false)
 
     function createLinks(level){
         return (level > 1) ? [
@@ -69,16 +72,15 @@ function Header({
         ]
     }
 
-    function setMenuActive(id) {
-        setActiveIndex(id);
+    // The active entry follows the current page (same first path segment), however the page was opened
+    function isActive(url: string) {
+        return url.split('/')[1] === router.pathname.split('/')[1]
     }
 
     function drawMenu() {
-        return headerLinks.map((link, idx) => (
-            <li key={idx}>
-                <Link legacyBehavior href={link.url} key={link.url}>
-                    <a title={link.title} onClick={() => setMenuActive(idx)} className={idx === activeIndex ? 'active' : ''}>{link.name}</a>
-                </Link>
+        return headerLinks.map((link) => (
+            <li key={link.url}>
+                <Link href={link.url} title={link.title} className={isActive(link.url) ? 'active' : ''}>{link.name}</Link>
             </li>
         ));
     }
@@ -87,29 +89,30 @@ function Header({
         if(window.Greenlight.isWebUI() === true)
             return
 
-        if(confirm(t('header.quitQuestion'))){
-            Ipc.send('app', 'quit')
-        }
+        setShowQuitDialog(true)
     }
 
     React.useEffect(() => {
         if (!isNaN(level)) {
-            const links = createLinks(level).map((link, idx) => ({ ...link, active: idx === activeIndex }));
-            setHeaderLinks(links);
+            setHeaderLinks(createLinks(level));
         }
-    }, [level, t, activeIndex]);
+    }, [level, t, gamertag]);
 
     return (
         <React.Fragment>
             <div id="component_header" className={hidden === true ? 'disabled' : ''}>
-                <a onClick={ confirmQuit } id="actionBarLogo" title={t('header.home')}>
+                <button type="button" onClick={ confirmQuit } id="actionBarLogo" title={t('header.home')}>
                     <i className="fa-brands fa-xbox"></i>
-                </a>
+                </button>
 
                 <ul className="menu">
                     { drawMenu() }
                 </ul>
             </div>
+            {showQuitDialog && <Dialog message={t('header.quitQuestion')} onCancel={() => setShowQuitDialog(false)}>
+                <button className="btn" autoFocus onClick={() => setShowQuitDialog(false)}>{t('dialog.cancel')}</button>
+                <button className="btn btn-primary" onClick={() => Ipc.send('app', 'quit')}>{t('dialog.quit')}</button>
+            </Dialog>}
         </React.Fragment>
     )
 }

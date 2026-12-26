@@ -97,6 +97,12 @@ jobs:
       - name: Run tests
         run: yarn desktop test
 
+      - name: Test catalog cache, packaging, and dialogs
+        run: node --test packages/desktop/tests/catalog-cache.test.cjs packages/desktop/tests/after-pack.test.cjs packages/desktop/tests/device-code.test.cjs packages/desktop/tests/dialog-ui.test.cjs
+
+      - name: Test handheld launcher
+        run: python3 packages/desktop/tests/handheld-launcher.test.py
+
 
   cachedeps:
     name: "Global: Generate cached sources"
@@ -213,15 +219,22 @@ jobs:
         with:
           files: greenlight.flatpak
           draft: true
+          body: |
+            **Unofficial TechDevangelist build of Greenlight.**
+
+            This release is maintained independently and is not an official UnknownSKL Greenlight release.
+            It is provided for testing and includes ARM64/ArmadaOS compatibility work and optional enhancements.
 
   release:
     name: "V2: Build/release Electron app"
     runs-on: ${{ matrix.os }}
     needs: ['tests']
+    timeout-minutes: ${{ matrix.os == 'macos-15-intel' && 360 || 60 }}
 
     strategy:
       matrix:
-        os: [macos-latest, ubuntu-latest, windows-latest]
+        # macOS hosted runner capacity is currently unavailable. Keep this disabled until GitHub restores stable acquisition.
+        os: [ubuntu-latest, windows-latest]
 
     steps:
       - name: Checkout Git repository
@@ -285,7 +298,7 @@ jobs:
           name: greenlight-macos.dmg
           path: |
             packages/desktop/dist/*.dmg
-        if: matrix.os == 'macos-latest' && contains(github.event.head_commit.message, '[build]')
+        if: matrix.os == 'macos-15-intel' && contains(github.event.head_commit.message, '[build]')
 
       - name: Publish Windows EXE
         uses: actions/upload-artifact@v7
@@ -294,6 +307,78 @@ jobs:
           path: |
             packages/desktop/dist/*.exe
         if: matrix.os == 'windows-latest' && contains(github.event.head_commit.message, '[build]')
+
+  release_arm64:
+    name: "V2: Build Linux ARM64 AppImage"
+    runs-on: ubuntu-24.04-arm
+    needs: ['tests']
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout Git repository
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Install Node.js, NPM and Yarn
+        uses: actions/setup-node@v7.0.0
+        with:
+          node-version: ${{ env.node_version }}
+
+      - name: Set up node_modules cache
+        uses: actions/cache@v6
+        with:
+          path: node_modules/
+          key: ${{ runner.os }}-${{ runner.arch }}-yarn-${{ hashFiles('**/package.json') }}-${{ hashFiles('**/yarn.lock') }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-yarn-
+
+      - name: Reset node_modules cache (if enabled)
+        if: env.reset_cache == 'true'
+        run: rm -rf node_modules/
+
+      - name: Install yarn dependencies
+        run: yarn
+
+      - name: Build application
+        run: yarn desktop build --no-pack
+
+      - name: Package ARM64 AppImage
+        run: yarn desktop electron-builder --linux AppImage --arm64 --publish never --config.afterPack=./scripts/after-pack.cjs --config.appImage.artifactName='Greenlight-${version}-${arch}.${ext}'
+
+      - name: Verify AppImage architecture
+        shell: bash
+        run: |
+          shopt -s nullglob
+          appimages=(packages/desktop/dist/*-arm64.AppImage)
+          if [ "${#appimages[@]}" -ne 1 ]; then
+            echo "Expected exactly one ARM64 AppImage, found ${#appimages[@]}" >&2
+            exit 1
+          fi
+          readelf -h "${appimages[0]}" | grep -E 'Machine:.*AArch64'
+          "${appimages[0]}" --appimage-extract > /dev/null
+          readelf -h squashfs-root/greenlight-desktop.real | grep -E 'Machine:.*AArch64'
+          bash -n squashfs-root/greenlight-desktop
+          test -f squashfs-root/handheld-fontconfig.py
+
+      - name: Upload ARM64 AppImage
+        uses: actions/upload-artifact@v7
+        with:
+          name: greenlight-linux-arm64.AppImage
+          path: packages/desktop/dist/*-arm64.AppImage
+          if-no-files-found: error
+
+      - name: Release ARM64 AppImage
+        uses: softprops/action-gh-release@v3
+        if: startsWith(github.ref, 'refs/tags/v2')
+        with:
+          files: packages/desktop/dist/*-arm64.AppImage
+          fail_on_unmatched_files: true
+          draft: true
+          body: |
+            **Unofficial TechDevangelist build of Greenlight.**
+
+            This ARM64 release is maintained independently and is not an official UnknownSKL Greenlight release.
 
   ###
   # Build Desktop V3
@@ -451,15 +536,21 @@ jobs:
         with:
           files: greenlight.flatpak
           draft: true
+          body: |
+            **Unofficial TechDevangelist build of Greenlight V3.**
+
+            This release is maintained independently and is not an official UnknownSKL Greenlight release.
 
   release_v3:
     name: "V3: Build/release Electron app"
     runs-on: ${{ matrix.os }}
     needs: [test_v3]
+    timeout-minutes: ${{ matrix.os == 'macos-15-intel' && 360 || 60 }}
 
     strategy:
       matrix:
-        os: [macos-latest, ubuntu-latest, windows-latest]
+        # macOS hosted runner capacity is currently unavailable. Keep this disabled until GitHub restores stable acquisition.
+        os: [ubuntu-latest, windows-latest]
 
     steps:
       - name: Checkout Git repository
@@ -509,7 +600,7 @@ jobs:
         with:
           name: greenlight-linux.AppImage
           path: |
-            packages/desktop/dist/*.AppImage
+            packages/desktop-v3/dist/*.AppImage
         if: matrix.os == 'ubuntu-latest' && contains(github.event.head_commit.message, '[build]')
 
       - name: Publish Linux DEB
@@ -517,7 +608,7 @@ jobs:
         with:
           name: greenlight-linux.deb
           path: |
-            packages/desktop/dist/*.deb
+            packages/desktop-v3/dist/*.deb
         if: matrix.os == 'ubuntu-latest' && contains(github.event.head_commit.message, '[build]')
 
       - name: Publish Mac DMG
@@ -525,15 +616,15 @@ jobs:
         with:
           name: greenlight-macos.dmg
           path: |
-            packages/desktop/dist/*.dmg
-        if: matrix.os == 'macos-latest' && contains(github.event.head_commit.message, '[build]')
+            packages/desktop-v3/dist/*.dmg
+        if: matrix.os == 'macos-15-intel' && contains(github.event.head_commit.message, '[build]')
 
       - name: Publish Windows EXE
         uses: actions/upload-artifact@v7
         with:
           name: greenlight-win.zip
           path: |
-            packages/desktop/dist/*.exe
+            packages/desktop-v3/dist/*.exe
         if: matrix.os == 'windows-latest' && contains(github.event.head_commit.message, '[build]')
 
   ###
@@ -602,7 +693,7 @@ jobs:
     name: "Dependabot Auto-Merge Check"
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request' && github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]'
-    needs: [build_docs, flatpak, release, flatpak_v3, release_v3]
+    needs: [build_docs, flatpak, release, release_arm64, flatpak_v3, release_v3]
     permissions:
       pull-requests: write
       contents: write

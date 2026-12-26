@@ -4,15 +4,23 @@ import { useRouter } from 'next/router'
 import xCloudPlayer from 'xbox-xcloud-player'
 
 import { useSettings } from '../../context/userContext'
+import { useAlert } from '../../context/dialogContext'
 import StreamComponent from '../../components/ui/streamcomponent'
 import StreamPreload from '../../components/ui/streampreload'
+import Dialog from '../../components/ui/dialog'
 import Ipc from '../../lib/ipc'
+import CompactGamepadDriver from '../../lib/gamepaddriver'
+import { setMouseSensitivity } from '../../lib/mousesensitivitypatch'
+import { applyKeyboardSticks } from '../../lib/keyboardsticks'
+import { applyEscapeAsHome, pressHomeButton } from '../../lib/escapekey'
+import { configureStreamResolution } from '../../lib/streamresolution'
 import { useTranslation } from 'react-i18next'
 
 function Stream() {
     const router = useRouter()
     const { settings } = useSettings()
     const { t } = useTranslation()
+    const showAlert = useAlert()
 
     let streamStateInterval
     let keepaliveInterval
@@ -20,8 +28,12 @@ function Stream() {
     const [xPlayer, setxPlayer] = React.useState(undefined)
     const [sessionId, setSessionId] = React.useState('')
     const [queueTime, setQueueTime] = React.useState(0)
+    const [streamError, setStreamError] = React.useState<{ message: string; returnToPreviousPage: boolean } | null>(null)
 
     React.useEffect(() => {
+        if(streamError !== null) return
+
+        let polling = true
         // Detect stream type and title / server id
         let streamType = 'home'
         let serverId = router.query.serverid
@@ -33,6 +45,9 @@ function Stream() {
         if(xPlayer !== undefined){
             document.getElementById('streamComponentHolder').innerHTML = '<div id="streamComponent" class="size_'+settings.video_size+'"></div>'
             xPlayer.bind()
+            if(settings.stream_resolution > 0){
+                configureStreamResolution(xPlayer, settings.stream_resolution)
+            }
 
             // Set bitrates & video codec profiles
             if((streamType === 'cloud') ? settings.xcloud_bitrate : settings.xhome_bitrate > 0){
@@ -54,7 +69,7 @@ function Stream() {
 
                 }).catch((error) => {
                     console.log('ChatSDP Exchange error:', error)
-                    alert(t('errors.chatSDPExchangeError') + ' ' + JSON.stringify(error))
+                    showAlert(t('errors.chatSDPExchangeError') + ' ' + JSON.stringify(error))
                 })
             })
 
@@ -87,12 +102,12 @@ function Stream() {
 
                     }).catch((error) => {
                         console.log('ICE Exchange error:', error)
-                        alert(t('errors.ICEExchangeError') + ' ' + JSON.stringify(error))
+                        showAlert(t('errors.ICEExchangeError') + ' ' + JSON.stringify(error))
                     })
 
                 }).catch((error) => {
                     console.log('SDP Exchange error:', error)
-                    alert(t('errors.SDPExchangeError') + ' ' + JSON.stringify(error))
+                    showAlert(t('errors.SDPExchangeError') + ' ' + JSON.stringify(error))
                 })
             })
 
@@ -146,12 +161,13 @@ function Stream() {
             Ipc.send('streaming', 'startStream', {
                 type: streamType,
                 target: serverId,
+                resolution: settings.stream_resolution,
             }).then((result:string) => {
                 console.log('StartStream session:', result)
                 setSessionId(result)
 
             }).catch((error) => {
-                alert(t('errors.failedToStartStream') + '\n' + JSON.stringify(error))
+                showAlert(t('errors.failedToStartStream') + '\n' + JSON.stringify(error))
             })
         } else {
 
@@ -159,6 +175,7 @@ function Stream() {
                 Ipc.send('streaming', 'getPlayerState', {
                     sessionId: sessionId,
                 }).then((session:any) => {
+                    if(!polling) return
                     console.log('Player state:', session)
 
                     switch(session.playerState){
@@ -171,31 +188,36 @@ function Stream() {
                             clearInterval(streamStateInterval)
 
                             // Start xPlayer interface
+                            setMouseSensitivity(settings.input_mouse_sensitivity)
+                            applyKeyboardSticks()
+                            applyEscapeAsHome()
                             setxPlayer(new xCloudPlayer('streamComponent', {
                                 ui_systemui: [],
                                 input_touch: settings.input_touch || false,
                                 input_mousekeyboard: settings.input_mousekeyboard || false,
-                                input_legacykeyboard: (settings.input_newgamepad) ? false : true,
+                                input_legacykeyboard: !(settings.input_newgamepad || settings.input_mousekeyboard),
+                                input_driver: new CompactGamepadDriver(),
                                 input_mousekeyboard_config: settings.input_mousekeyboard_config !== undefined ? {
                                     _keymapping: settings.input_mousekeyboard_config,
                                 } : undefined as any,
                             }))
                             break
 
-                        case 'failed':
+                        case 'failed': {
                             // Error
+                            polling = false
                             clearInterval(streamStateInterval)
 
+                            let message = t('errors.streamErrorResult') + ' ' + (session.state ?? session.playerState) + '\n' + t('errors.details') + ' [' + session.errorDetails.code + '] ' + session.errorDetails.message
                             if(session.errorDetails.code === 'WNSError' && session.errorDetails.message.includes('WaitingForServerToRegister')){
                                 // Detected the "WaitingForServerToRegister" error. This means the console is not connected to the xbox servers
-                                alert(t('errors.unableToStartStreamSession') + '\n\n' + t('errors.streamErrorResult') + ' ' + session.state + '\n' + t('errors.details') + ' [' + session.errorDetails.code + '] ' + session.errorDetails.message)
-                            } else {
-                                alert(t('errors.streamErrorResult') + ' ' + session.state + '\n' + t('errors.details') + ' [' + session.errorDetails.code + '] ' + session.errorDetails.message)
+                                message = t('errors.unableToStartStreamSession') + '\n\n' + message
                             }
                             console.log('Full stream error:', session.errorDetails)
                             onDisconnect()
-                            xPlayer.close()
+                            setStreamError({ message, returnToPreviousPage: true })
                             break
+                        }
 
                         case 'queued':
                             // Waiting in queue
@@ -209,14 +231,20 @@ function Stream() {
                             break
                     }
 
-                }).catch((error) => {
-                    alert(t('errors.failedToGetPlayerState') + '\n' + JSON.stringify(error))
+                }, (error) => {
+                    if(!polling) return
+                    polling = false
+                    clearInterval(streamStateInterval)
+                    console.error('Failed to get player state:', error)
+                    const details = error instanceof Error ? error.message : JSON.stringify(error)
+                    setStreamError({ message: t('errors.failedToGetPlayerState') + '\n' + details, returnToPreviousPage: false })
                 })
             }, 1000)
         }
 
         // Modal window
         return () => {
+            polling = false
             if(xPlayer !== undefined){
                 xPlayer.close()
             }
@@ -233,7 +261,7 @@ function Stream() {
 
     function gamepadSend(button){
         console.log('Pressed button:', button)
-        xPlayer.getChannelProcessor('input').pressButton(0, 'Nexus')
+        pressHomeButton(xPlayer.getChannelProcessor('input'))
     }
 
     function onDisconnect(){
@@ -241,10 +269,20 @@ function Stream() {
             sessionId: sessionId,
         }).then((result) => {
             console.log('Stream stopped:', result)
+        }).catch((error) => {
+            console.error('Failed to stop stream:', error)
         })
 
         if(streamStateInterval){
             clearInterval(streamStateInterval)
+        }
+    }
+
+    function dismissStreamError(){
+        if(streamError.returnToPreviousPage){
+            window.history.back()
+        } else {
+            setStreamError(null)
         }
     }
 
@@ -263,6 +301,9 @@ function Stream() {
             }} waitingTime={ queueTime }></StreamPreload> : <StreamPreload onDisconnect={ () => {
                 onDisconnect()
             }}></StreamPreload> }
+            {streamError && <Dialog message={streamError.message} onCancel={dismissStreamError}>
+                <button className="btn btn-primary" autoFocus onClick={dismissStreamError}>{t('dialog.ok')}</button>
+            </Dialog>}
         </React.Fragment>
     )
 }

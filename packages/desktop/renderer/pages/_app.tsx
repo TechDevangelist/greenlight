@@ -7,17 +7,28 @@ import { useRouter } from 'next/navigation'
 import Header from '../components/header'
 import Footer from '../components/footer'
 import Auth from '../components/auth'
+import Dialog from '../components/ui/dialog'
 import SidebarFriends from '../components/sidebar/friends'
 import '../lib/i18n'
+import { useTranslation } from 'react-i18next'
 
 import { UserProvider } from '../context/userContext'
 import { LanguageProvider } from '../context/languageContext'
+import { DialogProvider, useDialogBusy } from '../context/dialogContext'
 
 import {
     QueryClient,
     QueryClientProvider,
 } from 'react-query'
 
+function DeviceCodeDialog({ message, onClose }: { message:string; onClose:() => void }) {
+    const { t } = useTranslation(undefined, { useSuspense: false })
+    const busy = useDialogBusy()
+    if(busy) return null
+    return <Dialog message={message} onCancel={onClose}>
+        <button className="btn btn-primary" autoFocus onClick={onClose}>{t('dialog.ok')}</button>
+    </Dialog>
+}
 
 // This default export is required in a new `pages/_app.js` file.
 export default function MyApp({ Component, pageProps }) {
@@ -35,8 +46,10 @@ export default function MyApp({ Component, pageProps }) {
     // const [headerLinks, setHeaderLinks] = React.useState([])
     // const [streamingMode, setStreamingMode] = React.useState(false)
     const [isLoading, setIsLoading] = React.useState(false)
+    const [deviceCodeMessage, setDeviceCodeMessage] = React.useState<string | null>(null)
 
     React.useEffect(() => {
+        const removeDeviceCodeListener = window.Greenlight?.onDeviceCode?.(setDeviceCodeMessage)
         Ipc.send('app', 'loadCachedUser').then((user) => {
             setPrevUserState({
                 signedIn: user.signedIn,
@@ -59,14 +72,6 @@ export default function MyApp({ Component, pageProps }) {
                 } else if(args.isAuthenticated === true && args.user.signedIn === true){
                     clearInterval(authInterval)
 
-                    // After successful authentication, load and apply language setting
-                    Ipc.send('settings', 'getSettings').then(settings => {
-                        if (settings.language) {
-                            const i18n = require('../lib/i18n').default;
-                            i18n.changeLanguage(settings.language);
-                        }
-                    });
-
                     if(loggedIn === false){
                         Ipc.send('app', 'onUiShown').then((result) => {
                             if(result.autoStream !== '')
@@ -82,19 +87,9 @@ export default function MyApp({ Component, pageProps }) {
             })
         }, 500)
 
-        const errorHandler = function(event) {
-            console.error('Unhandled rejection (promise: ', event.promise, ', reason: ', event.reason, ').')
-            if(event.reason.status){
-                alert('HTTP Status: ' + event.reason.status + '\nPath:' + event.reason.url + '\n' + event.reason.body)
-            } else {
-                alert(event.reason)
-            }
-        }
-        window.addEventListener('unhandledrejection', errorHandler)
-
         // cleanup this component
         return () => {
-            window.removeEventListener('unhandledrejection', errorHandler)
+            removeDeviceCodeListener?.()
 
             if(authInterval)
                 clearInterval(authInterval)
@@ -147,11 +142,14 @@ export default function MyApp({ Component, pageProps }) {
                 height: '100vh',
             }}>
                 <QueryClientProvider client={queryClient}>
-                    <LanguageProvider>
-                        <UserProvider>
-                            {appBody}
-                        </UserProvider>
-                    </LanguageProvider>
+                    <UserProvider>
+                        <LanguageProvider>
+                            <DialogProvider>
+                                {appBody}
+                                {deviceCodeMessage && <DeviceCodeDialog message={deviceCodeMessage} onClose={() => setDeviceCodeMessage(null)} />}
+                            </DialogProvider>
+                        </LanguageProvider>
+                    </UserProvider>
                 </QueryClientProvider>
             </div>
         </React.Fragment>

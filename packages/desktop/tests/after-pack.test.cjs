@@ -1,0 +1,17 @@
+const assert = require('node:assert/strict')
+const fs = require('node:fs/promises')
+const os = require('node:os')
+const path = require('node:path')
+const test = require('node:test')
+const afterPack = require('../scripts/after-pack.cjs')
+
+test('installs the launcher without changing the Electron executable', async t => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'greenlight-pack-'))
+    t.after(() => fs.rm(dir, { recursive: true, force: true }))
+    const executable = path.join(dir, 'greenlight-desktop')
+    await fs.writeFile(executable, 'original executable')
+    await afterPack({ appOutDir: dir, packager: { executableName: 'greenlight-desktop' } })
+    assert.equal(await fs.readFile(`${executable}.real`, 'utf8'), 'original executable')
+    assert.match(await fs.readFile(executable, 'utf8'), /^#!\/bin\/bash/)
+    assert.match(await fs.readFile(path.join(dir, 'handheld-fontconfig.py'), 'utf8'), /def prepare/)
+})

@@ -1,7 +1,16 @@
+> **Unofficial TechDevangelist build**
+>
+> This fork is maintained by TechDevangelist and is **not an official UnknownSKL Greenlight release**.
+> It combines the ARM64/Odin 2 Portal/ArmadaOS work, selected community fixes, optional FSR 1.0,
+> selectable UI scaling, and Lossless Scaling/LSFG-VK integration. It is not endorsed or supported
+> by UnknownSKL or Microsoft. Use the official project at
+> [unknownskl/greenlight](https://github.com/unknownskl/greenlight) for upstream releases.
+
+[![Latest build](https://img.shields.io/github/v/release/iu5gal/greenlight?display_name=tag&label=latest%20build&color=blue)](https://github.com/iu5gal/greenlight/releases/latest)
+
 # Greenlight
 
-[![Build/Desktop](https://github.com/unknownskl/greenlight/actions/workflows/build_desktop.yml/badge.svg)](https://github.com/unknownskl/greenlight/actions/workflows/build_desktop.yml)
-[![Build/Docs](https://github.com/unknownskl/greenlight/actions/workflows/build_docs.yml/badge.svg)](https://github.com/unknownskl/greenlight/actions/workflows/build_docs.yml)
+[![Build/release](https://github.com/unknownskl/greenlight/actions/workflows/build.yml/badge.svg)](https://github.com/unknownskl/greenlight/actions/workflows/build.yml)
 
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=unknownskl_greenlight&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=unknownskl_greenlight)
 [![Lines of Code](https://sonarcloud.io/api/project_badges/measure?project=unknownskl_greenlight&metric=ncloc)](https://sonarcloud.io/summary/new_code?id=unknownskl_greenlight)
@@ -19,7 +28,7 @@ _DISCLAIMER: Greenlight is not affiliated with Microsoft, Xbox or Moonlight. All
 - Support for gamepad controls
 - Supports rumble on xCloud
 - Keyboard controls
-- Build-in online friends list
+- Built-in online friends list
 
 <img src="images/main.png" width="400" /> <img src="images/stream.png" width="400" />
 
@@ -31,9 +40,16 @@ _DISCLAIMER: Greenlight is not affiliated with Microsoft, Xbox or Moonlight. All
 ### Download pre-compiled binaries:
 [Latest releases can be found here](https://github.com/unknownskl/greenlight/releases).
 
+The V2 build workflow also produces a Linux ARM64 (`aarch64`) AppImage. Download
+the `greenlight-linux-arm64.AppImage` artifact from a successful GitHub Actions
+run, or the `*-arm64.AppImage` asset from a V2 release. It is intended for
+ARM64 devices; use the existing x86-64 build for standard Steam Deck hardware.
+Make the AppImage executable (`chmod +x Greenlight-*-arm64.AppImage`) before
+launching it. AppImages may require FUSE on the device.
+
 ### Compile from source
 
-See [Local development](?tab=readme-ov-file#local-development).
+See [Local development](#local-development).
 
 ## Keyboard controls
 
@@ -53,7 +69,7 @@ Keys are mapped as following by default:
 
 During the stream you can show debug statistics that contain extra data about the buffer queues and other information. To bring this up you can press `~` on your keyboard.
 
-At the bottom-left you can see the status (although not always accurate). At the top-right you can find the FPS of the video and audio decoders including the latency. At the bottom-right you can find debug information about the buffer queues and other information that is useful for debugging perposes.
+At the bottom-left you can see the status (although not always accurate). At the top-right you can find the FPS of the video and audio decoders including the latency. At the bottom-right you can find debug information about the buffer queues and other information that is useful for debugging purposes.
 
 When possible always provide this information with your issue, if it is related.
 
@@ -106,7 +122,7 @@ Create production build:
 
 ## Translations
 
-Want to help out with new translations? Help us on [https://poeditor.com/join/project/9SfHRQDbfN](Poeditor.com)
+Want to help out with new translations? Help us on [Poeditor.com](https://poeditor.com/join/project/9SfHRQDbfN)
 
 ## Changelog
 

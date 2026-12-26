@@ -1,22 +1,54 @@
-import { app as ElectronApp, BrowserWindow, dialog } from 'electron'
+import { app as ElectronApp, BrowserWindow, ipcMain } from 'electron'
 import serve from 'electron-serve'
 import Store from 'electron-store'
 import Debug from 'debug'
 import { createWindow, xboxWorker, updater } from './helpers'
+import { setMainLanguage } from './helpers/i18n'
 import Authentication from './authentication'
 import Ipc from './ipc'
 import WebUI from './webui'
+import AppDialogs from './helpers/app-dialogs'
+import type { AppDialogText } from './helpers/app-dialogs'
 
 import xboxWebApi from 'xbox-webapi'
 import xCloudApi from './helpers/xcloudapi'
 
 import pkg from '../package.json'
 
-import i18n from 'i18next';
-
 interface startupFlags {
     fullscreen:boolean;
     autoStream:string;
+}
+
+// Personal build (iu5gal-build): the main window title carries the build name. Not proposed upstream.
+const BUILD_TITLE = 'Greenlight unofficial build by iu5gal'
+
+const DEV_SERVER_ORIGIN = 'http://localhost'
+const DEV_SERVER_PORT_PATTERN = /^\d{1,5}$/
+const MIN_DEV_SERVER_PORT = 1
+const MAX_DEV_SERVER_PORT = 65535
+const DEFAULT_DEV_SERVER_PORT = 3000
+
+/**
+ * Parses the renderer dev-server port that nextron hands to the main process
+ * as a command line argument (`electron . <port> [options]`).
+ *
+ * Command line arguments can be controlled by everything that is able to
+ * launch the application, so the value is strictly validated. Only plain
+ * decimal numbers inside the valid port range are accepted.
+ */
+const parseDevServerPort = (rawPort:string|undefined):number => {
+    if(rawPort === undefined || rawPort === ''){
+        return DEFAULT_DEV_SERVER_PORT
+    }
+
+    const port = Number.parseInt(rawPort, 10)
+
+    if(!DEV_SERVER_PORT_PATTERN.test(rawPort) || !Number.isInteger(port) || port < MIN_DEV_SERVER_PORT || port > MAX_DEV_SERVER_PORT){
+        throw new Error(`Invalid renderer dev-server port: ${rawPort}`)
+    }
+
+    return port
 }
 
 export default class Application {
@@ -38,8 +70,7 @@ export default class Application {
     public _ipc:Ipc
     public _webUI:WebUI
     public _authentication:Authentication
-
-    private t = i18n.t.bind(i18n);
+    public _dialogs:AppDialogs
 
     constructor(){
         console.log(__filename+'[constructor()] Starting Greenlight v'+pkg.version)
@@ -58,12 +89,18 @@ export default class Application {
         ElectronApp.commandLine.appendSwitch('enable-zero-copy')
 
         this.readStartupFlags()
+        this._dialogs = new AppDialogs(() => this._mainWindow)
         this.loadApplicationDefaults()
 
         // ElectronApp.removeAsDefaultProtocolClient('ms-xal-public-beta-000000004c20a908')
 
         this._ipc = new Ipc(this)
         this._authentication = new Authentication(this)
+        ipcMain.on('device-code-ready', (event) => {
+            if(event.sender === this._mainWindow?.webContents){
+                event.sender.send('device-code', this._authentication._deviceCodeMessage)
+            }
+        })
 
         this._ipc.startUp()
         this._webUI = new WebUI(this)
@@ -119,6 +156,10 @@ export default class Application {
         }
 
         ElectronApp.whenReady().then(() => {
+            // Translate native dialogs with the language selected in the settings
+            const settings = this._store.get('settings', {}) as { language?: string }
+            setMainLanguage(settings.language)
+
             updater({
                 // debug: true,
                 silent: true,
@@ -160,19 +201,38 @@ export default class Application {
     _xboxWorker:xboxWorker
 
 
-    authenticationCompleted(streamingTokens, webToken){
-        this.log('electron', __filename+'[authenticationCompleted()] authenticationCompleted called')
-        // const tokens = this._authentication._tokens
-        this._xHomeApi = new xCloudApi(this, streamingTokens.xHomeToken.data.offeringSettings.regions.find(region => region.isDefault).baseUri.substring(8), streamingTokens.xHomeToken.data.gsToken, 'home')
+    // Creates the API clients with the given tokens. On a token refresh (keepStreamClients) the existing xCloudApi instances
+    // only get the new token and keep their host, because they hold the state of the running stream session.
+    setApiTokens(streamingTokens, webToken, keepStreamClients = false){
+        this._xHomeApi = this.streamApiWithToken(this._xHomeApi, streamingTokens.xHomeToken, 'home', keepStreamClients)
 
         if(streamingTokens.xCloudToken !== undefined){
-            this._xCloudApi = new xCloudApi(this, streamingTokens.xCloudToken.data.offeringSettings.regions.find(region => region.isDefault).baseUri.substring(8), streamingTokens.xCloudToken.data.gsToken, 'cloud')
+            this._xCloudApi = this.streamApiWithToken(this._xCloudApi, streamingTokens.xCloudToken, 'cloud', keepStreamClients)
         }
 
         this._webApi = new xboxWebApi({
             token: webToken.data.Token,
             uhs: webToken.data.DisplayClaims.xui[0].uhs,
         })
+    }
+
+    private streamApiWithToken(current:xCloudApi|undefined, streamingToken, type:'home'|'cloud', keepClient:boolean):xCloudApi {
+        if(keepClient && current !== undefined){
+            current.setToken(streamingToken.data.gsToken)
+            return current
+        }
+        const host = streamingToken.data.offeringSettings.regions.find(region => region.isDefault).baseUri.substring(8)
+        return new xCloudApi(this, host, streamingToken.data.gsToken, type)
+    }
+
+    // Renews the API tokens after one was refused (see helpers/tokenrefresh.ts).
+    refreshApiTokens():Promise<void> {
+        return this._authentication.refreshApiTokens()
+    }
+
+    authenticationCompleted(streamingTokens, webToken){
+        this.log('electron', __filename+'[authenticationCompleted()] authenticationCompleted called')
+        this.setApiTokens(streamingTokens, webToken)
 
         this._authentication._isAuthenticating = false
         this._authentication._isAuthenticated = true
@@ -199,10 +259,16 @@ export default class Application {
 
         }).catch((error) => {
             this.log('electron', __filename+'[authenticationCompleted()] Failed to retrieve user profile:', error)
-            dialog.showMessageBox({
-                message: this.t('errors.failedToRetrieveUserProfile') + JSON.stringify(error),
-                type: 'error',
-            })
+            this.showError([{ key: 'errors.failedToRetrieveUserProfile' }, { text: ' ' + JSON.stringify(error) }])
+        })
+    }
+
+    showError(message:AppDialogText[]){
+        return this._dialogs.show({
+            message,
+            buttons: ['dialog.ok'],
+            defaultId: 0,
+            cancelId: 0,
         })
     }
 
@@ -210,7 +276,7 @@ export default class Application {
         this.log('electron', __filename+'[openMainWindow()] Creating new main window')
 
         const windowOptions:any = {
-            title: 'Greenlight',
+            title: BUILD_TITLE,
             backgroundColor: 'rgb(26, 27, 30)',
         }
         if(this._startupFlags.fullscreen === true){
@@ -221,6 +287,15 @@ export default class Application {
             width: 1280,
             height: 800,
             ...windowOptions,
+        })
+        this._mainWindow.webContents.on('did-start-loading', () => this._dialogs.windowLoading())
+
+        // Pages set their own "Greenlight - ..." title: keep it, with the build name in place of "Greenlight".
+        const mainWindow = this._mainWindow
+        mainWindow.on('page-title-updated', (event, title) => {
+            event.preventDefault()
+            const isGreenlightTitle = title.startsWith('Greenlight') && !title.startsWith(BUILD_TITLE)
+            mainWindow.setTitle(isGreenlightTitle ? BUILD_TITLE + title.slice('Greenlight'.length) : title)
         })
 
         this._mainWindow.on('show', () => {
@@ -234,6 +309,7 @@ export default class Application {
                 this._mainWindow.hide()
             } else {
                 this.log('electron', __filename+'[openMainWindow()] Main window has been closed')
+                this._dialogs.windowLoading()
                 this._mainWindow = undefined
             }
         })
@@ -241,8 +317,11 @@ export default class Application {
         if (this._isProduction === true && this._isCi === false) {
             this._mainWindow.loadURL('app://./home.html')
         } else {
-            const port = process.argv[2] || 3000
-            this._mainWindow.loadURL(`http://localhost:${port}/home`)
+            const devServerUrl = new URL(DEV_SERVER_ORIGIN)
+            devServerUrl.port = String(parseDevServerPort(process.argv[2]))
+            devServerUrl.pathname = '/home'
+
+            this._mainWindow.loadURL(devServerUrl.toString())
 
             if(this._isCi !== true){
                 this._mainWindow.webContents.openDevTools()
@@ -276,4 +355,6 @@ export default class Application {
     }
 }
 
-new Application()
+// Bootstrap the app. The Application constructor performs all startup side effects,
+// so the instance is assigned (and exported) instead of being discarded.
+export const application = new Application()
