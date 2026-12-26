@@ -228,7 +228,8 @@ jobs:
 
     strategy:
       matrix:
-        os: [macos-15-intel, ubuntu-latest, windows-latest]
+        # macOS hosted runner capacity is currently unavailable. Keep this disabled until GitHub restores stable acquisition.
+        os: [ubuntu-latest, windows-latest]
 
     steps:
       - name: Checkout Git repository
@@ -535,7 +536,8 @@ jobs:
 
     strategy:
       matrix:
-        os: [macos-15-intel, ubuntu-latest, windows-latest]
+        # macOS hosted runner capacity is currently unavailable. Keep this disabled until GitHub restores stable acquisition.
+        os: [ubuntu-latest, windows-latest]
 
     steps:
       - name: Checkout Git repository
