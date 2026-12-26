@@ -1,7 +1,10 @@
-> **This is IU5GAL's personal build of Greenlight** (`iu5gal-build`): the original `main-v2` plus pending fixes
-> proposed upstream. What it contains and how to build it: **[BUILD-IU5GAL.en.md](BUILD-IU5GAL.en.md)** (English) ·
-> **[BUILD-IU5GAL.md](BUILD-IU5GAL.md)** (italiano). The official project is
-> [unknownskl/greenlight](https://github.com/unknownskl/greenlight).
+> **Unofficial TechDevangelist build**
+>
+> This fork is maintained by TechDevangelist and is **not an official UnknownSKL Greenlight release**.
+> It combines the ARM64/Odin 2 Portal/ArmadaOS work, selected community fixes, optional FSR 1.0,
+> selectable UI scaling, and Lossless Scaling/LSFG-VK integration. It is not endorsed or supported
+> by UnknownSKL or Microsoft. Use the official project at
+> [unknownskl/greenlight](https://github.com/unknownskl/greenlight) for upstream releases.
 
 [![Latest build](https://img.shields.io/github/v/release/iu5gal/greenlight?display_name=tag&label=latest%20build&color=blue)](https://github.com/iu5gal/greenlight/releases/latest)
 

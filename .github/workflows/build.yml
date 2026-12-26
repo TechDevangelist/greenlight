@@ -219,6 +219,11 @@ jobs:
         with:
           files: greenlight.flatpak
           draft: true
+          body: |
+            **Unofficial TechDevangelist build of Greenlight.**
+
+            This release is maintained independently and is not an official UnknownSKL Greenlight release.
+            It is provided for testing and includes ARM64/ArmadaOS compatibility work and optional enhancements.
 
   release:
     name: "V2: Build/release Electron app"
@@ -370,6 +375,10 @@ jobs:
           files: packages/desktop/dist/*-arm64.AppImage
           fail_on_unmatched_files: true
           draft: true
+          body: |
+            **Unofficial TechDevangelist build of Greenlight.**
+
+            This ARM64 release is maintained independently and is not an official UnknownSKL Greenlight release.
 
   ###
   # Build Desktop V3
@@ -527,6 +536,10 @@ jobs:
         with:
           files: greenlight.flatpak
           draft: true
+          body: |
+            **Unofficial TechDevangelist build of Greenlight V3.**
+
+            This release is maintained independently and is not an official UnknownSKL Greenlight release.
 
   release_v3:
     name: "V3: Build/release Electron app"
