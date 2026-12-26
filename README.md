@@ -6,7 +6,7 @@
 > by UnknownSKL or Microsoft. Use the official project at
 > [unknownskl/greenlight](https://github.com/unknownskl/greenlight) for upstream releases.
 
-[![Latest build](https://img.shields.io/github/v/release/iu5gal/greenlight?display_name=tag&label=latest%20build&color=blue)](https://github.com/iu5gal/greenlight/releases/latest)
+[![Latest build](https://img.shields.io/github/v/release/techdevangelist/greenlight?display_name=tag&label=latest%20build&color=blue)](https://github.com/techdevangelist/greenlight/releases/latest)
 
 # Greenlight
 
@@ -21,6 +21,19 @@ Greenlight is an open-source client for xCloud and Xbox home streaming made in J
 The application runs on Linux, macOS, Windows and Steam Deck.
 
 _DISCLAIMER: Greenlight is not affiliated with Microsoft, Xbox or Moonlight. All rights and trademarks are property of their respective owners._
+
+## Credits and acknowledgments
+
+- **[UnknownSKL](https://github.com/unknownskl)** — original Greenlight project and maintainer.
+- **[IU5GAL](https://github.com/iu5gal)** — pending upstream fixes, stream resolution support,
+  UI/i18n improvements, controller fixes, token refresh reliability, catalog reliability, and
+  the personal-build release workflow.
+- **[vishalrao8](https://github.com/vishalrao8)** — controller numbering in Settings → Input.
+- **[davidcollom](https://github.com/davidcollom)** — xCloud library/catalog improvements and
+  reliability fixes.
+- **[Geocld/XStreaming](https://github.com/Geocld/XStreaming)** — reference implementation
+  for FSR 1.0 and frame-generation concepts. Greenlight uses independent WebGPU integration
+  and does not bundle Lossless Scaling DLLs or models.
 
 ## Features
 

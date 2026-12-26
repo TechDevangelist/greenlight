@@ -20,8 +20,8 @@ interface startupFlags {
     autoStream:string;
 }
 
-// Personal build (iu5gal-build): the main window title carries the build name. Not proposed upstream.
-const BUILD_TITLE = 'Greenlight unofficial build by iu5gal'
+// Personal build (techdevangelist-build): the main window title carries the build name. Not proposed upstream.
+const BUILD_TITLE = 'Greenlight unofficial build by TechDevangelist'
 
 const DEV_SERVER_ORIGIN = 'http://localhost'
 const DEV_SERVER_PORT_PATTERN = /^\d{1,5}$/
