@@ -157,6 +157,8 @@ jobs:
     name: "V2: Flatpak Build"
     runs-on: ${{ matrix.os }}
     needs: [cachedeps]
+    permissions:
+      contents: write
 
     strategy:
       matrix:
@@ -472,6 +474,8 @@ jobs:
     name: "V3: Flatpak Build"
     runs-on: ubuntu-latest
     needs: [test_v3, cachedeps]
+    permissions:
+      contents: write
 
     container:
       image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-48
