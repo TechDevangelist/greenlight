@@ -224,6 +224,7 @@ jobs:
     name: "V2: Build/release Electron app"
     runs-on: ${{ matrix.os }}
     needs: ['tests']
+    timeout-minutes: ${{ matrix.os == 'macos-latest' && 360 || 60 }}
 
     strategy:
       matrix:
@@ -530,6 +531,7 @@ jobs:
     name: "V3: Build/release Electron app"
     runs-on: ${{ matrix.os }}
     needs: [test_v3]
+    timeout-minutes: ${{ matrix.os == 'macos-latest' && 360 || 60 }}
 
     strategy:
       matrix:
