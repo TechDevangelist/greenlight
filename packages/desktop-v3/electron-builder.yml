@@ -11,3 +11,8 @@ files:
       - package.json
       - app
 publish: null
+linux:
+  category: Game
+  target:
+    - AppImage
+    - deb
