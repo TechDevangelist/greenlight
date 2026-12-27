@@ -44,6 +44,9 @@
   - `~/.local/share/vulkan/implicit_layer.d/VkLayer_LSFGVK_frame_generation.json`
   - `~/.config/lsfg-vk/conf.toml`
 - A Decky plugin/config/layer installation is authoritative. Do not require or create `~/.lsfg` if Decky installed the layer without it.
+- ZeroFG support is optional and native/Vulkan-bridge based; do not treat a source checkout or library path as proof that frame generation is usable.
+- Backend order should be LSFG first, then ZeroFG, only when the matching native implementation is available.
+- Preserve third-party licenses and attribution for ZeroFG and Peanuts Native; do not copy GPL/AGPL implementation code into this MIT-forked desktop codebase.
 
 ## Code conventions
 

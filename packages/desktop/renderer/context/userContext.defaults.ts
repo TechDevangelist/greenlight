@@ -42,6 +42,7 @@ export const defaultSettings = {
     fsr_enabled: false,
     fsr_sharpness: 0.2,
     frame_generation_enabled: false,
+    frame_generation_backend: 'auto',
     frame_generation_multiplier: 2,
 
     video_enabled: true,

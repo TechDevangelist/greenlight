@@ -5,14 +5,16 @@ import path from 'node:path'
 export interface LosslessScalingStatus {
     losslessScalingInstalled: boolean
     deckyLsfgInstalled: boolean
+    zerofgInstalled: boolean
     layerInstalled: boolean
     configPath: string
     wrapperPath: string
     libraryPath: string
+    zerofgLibraryPaths: string[]
     losslessDllPath: string
     lsfgDllPath: string
     losslessScalingPaths: string[]
-    source: 'decky' | 'installed' | 'none'
+    source: 'decky' | 'lsfg' | 'zerofg' | 'installed' | 'none'
 }
 
 const existingDirectories = (directories:string[]) => directories.filter((directory) => {
@@ -116,16 +118,42 @@ export const getLosslessScalingStatus = ():LosslessScalingStatus => {
         }
     }
 
+    const zerofgLibraryPaths:string[] = []
+    for(const candidate of [
+        path.join(home, '.local', 'lib', 'libzerofg.so'),
+        path.join(home, '.local', 'lib', 'libzerofg-host.so'),
+        '/usr/local/lib/libzerofg.so',
+        '/usr/local/lib/libzerofg-host.so',
+        '/opt/zerofg/lib/libzerofg.so',
+        '/var/lib/zerofg/lib/libzerofg.so',
+    ]) {
+        if(fs.existsSync(candidate)) zerofgLibraryPaths.push(candidate)
+    }
+    for(const candidate of [
+        path.join(home, '.local', 'share', 'zerofg'),
+        path.join(home, '.config', 'zerofg'),
+        '/opt/zerofg',
+        '/var/lib/zerofg',
+    ]) {
+        if(fs.existsSync(candidate)) zerofgLibraryPaths.push(candidate)
+    }
+    const zerofgInstalled = zerofgLibraryPaths.length > 0
+
     return {
         losslessScalingInstalled,
         deckyLsfgInstalled,
+        zerofgInstalled,
         layerInstalled,
         configPath,
         wrapperPath,
         libraryPath,
         losslessDllPath,
         lsfgDllPath,
+        zerofgLibraryPaths,
         losslessScalingPaths,
-        source: deckyLsfgInstalled ? 'decky' : losslessScalingInstalled ? 'installed' : 'none',
+        source: deckyLsfgInstalled ? 'decky'
+            : losslessScalingInstalled ? 'lsfg'
+            : zerofgInstalled ? 'zerofg'
+            : 'none',
     }
 }
