@@ -65,6 +65,35 @@ div#component_streamcomponent_debug.hidden {
     display: none;
 }
 
+div#component_streamcomponent_live_tuning {
+    z-index: 99;
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    width: min(360px, 40vw);
+    max-height: 70vh;
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: 16px;
+    border-radius: 8px;
+    backdrop-filter: blur(20px);
+    background: rgba(20, 20, 20, 0.92);
+    color: white;
+}
+
+div#component_streamcomponent_live_tuning label,
+div#component_streamcomponent_live_tuning select,
+div#component_streamcomponent_live_tuning input,
+div#component_streamcomponent_live_tuning button {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+div#component_streamcomponent_live_tuning label {
+    margin-top: 10px;
+}
+
 div#component_streamcomponent_gamebar {
     z-index: 98;
 

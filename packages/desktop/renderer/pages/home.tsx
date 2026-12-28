@@ -10,6 +10,7 @@ import Button from '../components/ui/button'
 import Card from '../components/ui/card'
 import Label from '../components/ui/label'
 import Loader from '../components/ui/loader'
+import Dialog from '../components/ui/dialog'
 
 // How often (ms) and how many times to check the power state after sending a power command.
 const POWER_CHECK_INTERVAL = 4000
@@ -109,6 +110,7 @@ function Home() {
     const [assumedShutDown, setAssumedShutDown] = useState<Record<string, string | undefined>>({})
     const [refreshing, setRefreshing] = useState(false)
     const [copiedId, setCopiedId] = useState('')
+    const [powerOffItem, setPowerOffItem] = useState<any | null>(null)
     const mounted = useRef(true)
     const timers = useRef<ReturnType<typeof setTimeout>[]>([])
 
@@ -188,9 +190,7 @@ function Home() {
 
     const powerOff = (item) => {
         // Turning the console off closes the game that is running on it.
-        if (confirm(t('page.myConsoles.powerOffConfirm', { name: item.name }))) {
-            sendPowerCommand(item.id, false, item.powerState)
-        }
+        setPowerOffItem(item)
     }
 
     const copyConsoleId = (consoleId: string) => {
@@ -306,6 +306,22 @@ function Home() {
                     }) : <Card className='padbottom' key='noconsoles'>{t('page.myConsoles.noConsoles')}</Card>
                 }
             </div>
+            {powerOffItem &&
+                <Dialog
+                    message={t('page.myConsoles.powerOffConfirm', { name: powerOffItem.name })}
+                    onCancel={() => setPowerOffItem(null)}
+                >
+                    <button className='btn' autoFocus onClick={() => setPowerOffItem(null)}>
+                        {t('dialog.cancel')}
+                    </button>
+                    <button className='btn btn-primary' onClick={() => {
+                        sendPowerCommand(powerOffItem.id, false, powerOffItem.powerState)
+                        setPowerOffItem(null)
+                    }}>
+                        {t('page.myConsoles.powerOffBtn')}
+                    </button>
+                </Dialog>
+            }
 
         </React.Fragment>
     )

@@ -28,7 +28,7 @@ function StreamComponent({
     xPlayer,
 }: StreamComponentProps) {
     const { t } = useTranslation()
-    const { settings } = useSettings()
+    const { settings, setSettings } = useSettings()
     const mouseKeyboard = settings.input_mousekeyboard === true
     const hintUntil = React.useRef(0)
 
@@ -44,6 +44,13 @@ function StreamComponent({
     const [micStatus, setMicStatus] = React.useState(false)
     const [waitingSeconds, setWaitingSeconds] = React.useState(0)
     const [showEndDialog, setShowEndDialog] = React.useState(false)
+    const [showLiveTuning, setShowLiveTuning] = React.useState(false)
+    const [liveSplit, setLiveSplit] = React.useState(0)
+    const [liveFsr, setLiveFsr] = React.useState(settings.fsr_enabled)
+    const [liveFsrSharpness, setLiveFsrSharpness] = React.useState(settings.fsr_sharpness)
+    const [liveFrameGeneration, setLiveFrameGeneration] = React.useState(settings.frame_generation_enabled)
+    const [liveFrameGenerationMultiplier, setLiveFrameGenerationMultiplier] = React.useState(settings.frame_generation_multiplier)
+    const [liveFrameGenerationAvailable, setLiveFrameGenerationAvailable] = React.useState(false)
 
 
 
@@ -403,6 +410,51 @@ function StreamComponent({
         }
     }
 
+    function toggleLiveTuning() {
+        setShowLiveTuning(current => !current)
+    }
+
+    function applyLiveSplit(split:number) {
+        setLiveSplit(split)
+        Ipc.send('settings', 'setVelaLiveCompare', { split, target: 'both' })
+            .catch((error) => console.error('Failed to set live split compare:', error))
+    }
+
+    function applyLiveFsr(enabled:boolean, sharpness:number) {
+        setLiveFsr(enabled)
+        setLiveFsrSharpness(sharpness)
+        setSettings({
+            ...settings,
+            fsr_enabled: enabled,
+            fsr_sharpness: sharpness,
+        })
+        window.dispatchEvent(new CustomEvent('greenlight:fsr-settings', {
+            detail: { enabled, sharpness },
+        }))
+    }
+
+    function applyLiveFrameGeneration(enabled:boolean, multiplier:number) {
+        if(!liveFrameGenerationAvailable) return
+        setLiveFrameGeneration(enabled)
+        setLiveFrameGenerationMultiplier(multiplier)
+        setSettings({
+            ...settings,
+            frame_generation_enabled: enabled,
+            frame_generation_multiplier: multiplier,
+        })
+        Ipc.send('settings', 'setVelaLiveFrameGeneration', {
+            enabled,
+            multiplier,
+        }).catch((error) => console.error('Failed to set live frame generation:', error))
+    }
+
+    React.useEffect(() => {
+        Ipc.send('settings', 'getEnhancementStatus').then((status:any) => {
+            setLiveFrameGenerationAvailable(status?.source === 'decky' || status?.source === 'lsfg')
+            setLiveSplit(status?.liveCompareFg ?? status?.liveCompareSr ?? 0)
+        }).catch(() => setLiveFrameGenerationAvailable(false))
+    }, [])
+
     function drawWaitingTimes(seconds) {
         if (seconds !== false) {
             setWaitingSeconds(seconds)
@@ -515,6 +567,9 @@ function StreamComponent({
                             width: '25%',
                             textAlign: 'right',
                         }}>
+                            <Button label={<i className="fa-solid fa-sliders"></i>} title="Live tuning" onClick={(e) => {
+                                e.target.blur(); toggleLiveTuning()
+                            }}></Button> &nbsp;
                             <Button label={<i className="fa-solid fa-bug"></i>} title={t("streamWindow.debugTitle")} onClick={(e) => {
                                 e.target.blur(); toggleDebug()
                             }}></Button>
@@ -532,6 +587,42 @@ function StreamComponent({
 
                     <div id="component_streamcomponent_debug_text"></div>
                 </div>
+
+                {showLiveTuning &&
+                    <div id="component_streamcomponent_live_tuning">
+                        <p><strong>Live tuning</strong></p>
+
+                        <label>Vela split compare</label>
+                        <select value={liveSplit} onChange={(e) => applyLiveSplit(Number(e.target.value))}>
+                            <option value={0}>Off</option>
+                            <option value={25}>25%</option>
+                            <option value={50}>50%</option>
+                            <option value={75}>75%</option>
+                        </select>
+
+                        <label>Frame generation</label>
+                        <input type='checkbox' checked={liveFrameGeneration} disabled={!liveFrameGenerationAvailable} onChange={(e) => applyLiveFrameGeneration(e.target.checked, liveFrameGenerationMultiplier)} />
+
+                        {liveFrameGeneration &&
+                            <><label>Frame generation multiplier</label>
+                            <select value={liveFrameGenerationMultiplier} onChange={(e) => applyLiveFrameGeneration(true, Number(e.target.value))}>
+                                <option value={2}>2x</option>
+                                <option value={3}>3x</option>
+                                <option value={4}>4x</option>
+                            </select></>
+                        }
+
+                        <label>FSR 1.0</label>
+                        <input type='checkbox' checked={liveFsr} onChange={(e) => applyLiveFsr(e.target.checked, liveFsrSharpness)} />
+
+                        {liveFsr &&
+                            <><label>FSR sharpness</label>
+                            <input type='range' min={0} max={2} step={0.1} value={liveFsrSharpness} onChange={(e) => applyLiveFsr(true, Number(e.target.value))} /></>
+                        }
+
+                        <button type='button' onClick={() => setShowLiveTuning(false)}>Close</button>
+                    </div>
+                }
             </div>
             {showEndDialog && <Dialog message={t('streamWindow.endStreamConfirmMessage')} onCancel={() => setShowEndDialog(false)}>
                 <button className="btn" autoFocus onClick={() => setShowEndDialog(false)}>{t('dialog.cancel')}</button>
