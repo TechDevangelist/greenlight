@@ -133,6 +133,7 @@ function SettingsVideo() {
             ...settings,
             video_enabled: defaultSettings.video_enabled,
             audio_enabled: defaultSettings.audio_enabled,
+            audio_volume: defaultSettings.audio_volume,
             video_size: defaultSettings.video_size,
             app_lowresolution: defaultSettings.app_lowresolution,
             app_ui_scale: defaultSettings.app_ui_scale,
@@ -209,7 +210,7 @@ function SettingsVideo() {
                     <p>
                         <label>Frame generation</label>
                         <span style={{ minWidth: 0 }}>
-                            <input type='checkbox' aria-label='Frame generation' onChange={setFrameGenerationEnabled} checked={settings.frame_generation_enabled} disabled={enhancementStatus?.source === 'none'} />
+                            <input type='checkbox' aria-label='Frame generation' onChange={setFrameGenerationEnabled} checked={settings.frame_generation_enabled} disabled={enhancementStatus?.source !== 'decky' && enhancementStatus?.source !== 'lsfg'} />
                         </span><br />
                         <small>Uses an external, user-owned backend. No LSFG DLL, ZeroFG model, or frame-generation engine is bundled.</small>
                     </p>

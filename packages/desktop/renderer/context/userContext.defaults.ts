@@ -47,6 +47,7 @@ export const defaultSettings = {
 
     video_enabled: true,
     audio_enabled: true,
+    audio_volume: 1,
     mic_device_id: '', // empty = system default microphone
 
     // WebUI

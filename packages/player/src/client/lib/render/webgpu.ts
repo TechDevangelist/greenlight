@@ -188,6 +188,7 @@ export default class WebGpuComponent {
     private _gpuSampler:GPUSampler | null = null
     private _gpuEasuTexture:GPUTexture | null = null
     private _gpuUniformBuffer:GPUBuffer | null = null
+    private _fsrSettingsListener: ((event: Event) => void) | null = null
     private _resizeObserver:ResizeObserver | null = null
     private _containerElement:HTMLElement | null = null
     private _isProcessingFrame: boolean = false
@@ -208,6 +209,31 @@ export default class WebGpuComponent {
         this._fsrEnabled = options.fsrEnabled === true
         this._fsrSharpness = typeof options.fsrSharpness === 'number' ? options.fsrSharpness : 0.2
         this._overlay = new Overlay(this, this._player)
+        this._fsrSettingsListener = (event: Event) => {
+            const detail = (event as CustomEvent<{enabled?:boolean; sharpness?:number}>).detail
+            if(typeof detail?.enabled === 'boolean'){
+                this.setFsrEnabled(detail.enabled)
+            }
+            if(typeof detail?.sharpness === 'number'){
+                this.setFsrSharpness(detail.sharpness)
+            }
+        }
+        window.addEventListener('greenlight:fsr-settings', this._fsrSettingsListener)
+    }
+
+    setFsrEnabled(enabled:boolean){
+        this._fsrEnabled = enabled
+    }
+
+    setFsrSharpness(sharpness:number){
+        this._fsrSharpness = Math.max(0, Math.min(2, sharpness))
+        if(this._gpuDevice && this._gpuUniformBuffer && this._element){
+            this._gpuDevice.queue.writeBuffer(
+                this._gpuUniformBuffer,
+                0,
+                new Float32Array([this._element.width, this._element.height, this._fsrSharpness, 0])
+            )
+        }
     }
 
     create(stream:MediaStream) {
@@ -677,6 +703,10 @@ export default class WebGpuComponent {
     }
 
     destroy(){
+        if(this._fsrSettingsListener){
+            window.removeEventListener('greenlight:fsr-settings', this._fsrSettingsListener)
+            this._fsrSettingsListener = null
+        }
         const streamHolder = document.getElementById(this._player.getElementId())
         this._isActive = false
         const element = streamHolder?.querySelector('canvas')
