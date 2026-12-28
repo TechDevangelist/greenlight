@@ -45,6 +45,7 @@ export default class xCloudPlayer {
                 this._videoComponent = new WebGpuComponent(this, {
                     fsrEnabled: options.fsr_enabled === true,
                     fsrSharpness: typeof options.fsr_sharpness === 'number' ? options.fsr_sharpness : 0.2,
+                    splitCompare: typeof options.split_compare === 'number' ? options.split_compare : 0,
                 })
                 this._videoComponent.create(event.streams[0])
 

@@ -1,7 +1,7 @@
 import IpcBase from './base'
 import { defaultSettings } from '../../renderer/context/userContext.defaults'
 import { setMainLanguage } from '../helpers/i18n'
-import { getLosslessScalingStatus } from '../helpers/lossless-scaling'
+import { getLosslessScalingStatus, setVelaLiveIniCompare, setVelaLiveIniFrameGeneration } from '../helpers/lossless-scaling'
 
 export default class IpcSettings extends IpcBase {
 
@@ -31,6 +31,47 @@ export default class IpcSettings extends IpcBase {
 
     getEnhancementStatus(){
         return Promise.resolve(getLosslessScalingStatus())
+    }
+
+    setVelaLiveCompare(args:{ split:number; target?:'both'|'fg'|'sr' }){
+        const split = Math.max(0, Math.min(100, Math.round(Number(args?.split) || 0)))
+        const target = args?.target || 'both'
+        const appId =
+            process.env.STEAM_COMPAT_APP_ID ||
+            process.env.SteamAppId ||
+            process.env.STEAM_APP_ID ||
+            ''
+
+        const paths:string[] = []
+        if(target === 'both' || target === 'fg'){
+            const configured = process.env.VELA_NPUFG_LIVE_FILE
+            paths.push(configured || (appId ? `/tmp/vela-live/npufg-${appId}.ini` : '/tmp/vela-live/npufg.ini'))
+        }
+        if(target === 'both' || target === 'sr'){
+            const configured = process.env.VELA_NPUSR_LIVE_FILE
+            paths.push(configured || (appId ? `/tmp/vela-live/npusr-${appId}.ini` : '/tmp/vela-live/npusr.ini'))
+        }
+
+        const failures = setVelaLiveIniCompare(paths, split)
+        if(failures.length > 0){
+            return Promise.reject(new Error(`Failed to update Vela live compare files: ${failures.join(', ')}`))
+        }
+        return Promise.resolve({ split, target, paths })
+    }
+
+    setVelaLiveFrameGeneration(args:{ enabled:boolean; multiplier?:number }){
+        const appId =
+            process.env.STEAM_COMPAT_APP_ID ||
+            process.env.SteamAppId ||
+            process.env.STEAM_APP_ID ||
+            ''
+        const livePath = process.env.VELA_NPUFG_LIVE_FILE ||
+            (appId ? `/tmp/vela-live/npufg-${appId}.ini` : '/tmp/vela-live/npufg.ini')
+
+        if(!setVelaLiveIniFrameGeneration(livePath, args.enabled, args.multiplier)){
+            return Promise.reject(new Error(`Failed to update Vela live frame generation: ${livePath}`))
+        }
+        return Promise.resolve({ livePath, enabled: args.enabled, multiplier: args.multiplier })
     }
 
     getWebUIStatus(){

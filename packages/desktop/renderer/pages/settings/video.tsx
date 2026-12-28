@@ -17,9 +17,11 @@ function SettingsVideo() {
     const [enhancementStatus, setEnhancementStatus] = React.useState<{
         deckyLsfgInstalled: boolean;
         losslessScalingInstalled: boolean;
+        zerofgInstalled: boolean;
         losslessDllPath: string;
         lsfgDllPath: string;
-        source: 'decky' | 'installed' | 'none';
+        zerofgLibraryPaths: string[];
+        source: 'decky' | 'lsfg' | 'zerofg' | 'none';
     } | null>(null)
 
     // The "default" and "communications" entries are aliases of a real device: the choice "System default" replaces them.
@@ -117,6 +119,13 @@ function SettingsVideo() {
         })
     }
 
+    function setFrameGenerationBackend(backend: 'auto'|'lsfg'|'zerofg'){
+        setSettings({
+            ...settings,
+            frame_generation_backend: backend,
+        })
+    }
+
     function resetDefaults(){
         if(!confirm(t('settings.common.resetDefaultsConfirm'))) return
 
@@ -124,12 +133,15 @@ function SettingsVideo() {
             ...settings,
             video_enabled: defaultSettings.video_enabled,
             audio_enabled: defaultSettings.audio_enabled,
+            audio_volume: defaultSettings.audio_volume,
             video_size: defaultSettings.video_size,
             app_lowresolution: defaultSettings.app_lowresolution,
             app_ui_scale: defaultSettings.app_ui_scale,
             fsr_enabled: defaultSettings.fsr_enabled,
             fsr_sharpness: defaultSettings.fsr_sharpness,
+            split_compare: defaultSettings.split_compare,
             frame_generation_enabled: defaultSettings.frame_generation_enabled,
+            frame_generation_backend: defaultSettings.frame_generation_backend,
             frame_generation_multiplier: defaultSettings.frame_generation_multiplier,
         })
     }
@@ -199,10 +211,21 @@ function SettingsVideo() {
                     <p>
                         <label>Frame generation</label>
                         <span style={{ minWidth: 0 }}>
-                            <input type='checkbox' aria-label='Frame generation' onChange={setFrameGenerationEnabled} checked={settings.frame_generation_enabled} disabled={enhancementStatus?.source === 'none'} />
+                            <input type='checkbox' aria-label='Frame generation' onChange={setFrameGenerationEnabled} checked={settings.frame_generation_enabled} disabled={enhancementStatus?.source !== 'decky' && enhancementStatus?.source !== 'lsfg'} />
                         </span><br />
-                        <small>Uses your Steam-installed LSFG-VK/Decky setup. No DLL or model is bundled.</small>
+                        <small>Uses an external, user-owned backend. No LSFG DLL, ZeroFG model, or frame-generation engine is bundled.</small>
                     </p>
+
+                    {settings.frame_generation_enabled &&
+                        <p>
+                            <label>Frame generation backend</label>
+                            <select value={settings.frame_generation_backend} onChange={(e) => setFrameGenerationBackend(e.target.value as 'auto'|'lsfg'|'zerofg')}>
+                                <option value='auto'>Auto: LSFG first, ZeroFG fallback</option>
+                                <option value='lsfg'>LSFG-VK / Decky</option>
+                                <option value='zerofg'>ZeroFG (experimental)</option>
+                            </select>
+                        </p>
+                    }
 
                     {settings.frame_generation_enabled &&
                         <p>
@@ -218,8 +241,10 @@ function SettingsVideo() {
                         <small>
                             {enhancementStatus?.source === 'decky'
                                 ? 'Decky LSFG-VK detected: its per-game/profile controls are authoritative.'
-                                : enhancementStatus?.source === 'installed'
-                                    ? 'Lossless Scaling and lsfg-vk DLL detected. Greenlight will use internal controls only after the lsfg-vk layer is installed.'
+                                : enhancementStatus?.source === 'lsfg'
+                                    ? 'Lossless Scaling and lsfg-vk DLL detected. Greenlight can use the LSFG-VK layer when available.'
+                                    : enhancementStatus?.source === 'zerofg'
+                                        ? 'ZeroFG components detected, but the native Vulkan bridge is not bundled yet.'
                                     : 'No Lossless Scaling/LSFG-VK installation detected. Frame generation remains unavailable.'}
                         </small>
                     }

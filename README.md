@@ -34,6 +34,12 @@ _DISCLAIMER: Greenlight is not affiliated with Microsoft, Xbox or Moonlight. All
 - **[Geocld/XStreaming](https://github.com/Geocld/XStreaming)** — reference implementation
   for FSR 1.0 and frame-generation concepts. Greenlight uses independent WebGPU integration
   and does not bundle Lossless Scaling DLLs or models.
+- **[ZeroFGLabs/ZeroFG](https://github.com/ZeroFGLabs/ZeroFG)** — optional open-source Vulkan
+  frame-generation backend for systems without LSFG-VK. ZeroFG remains opt-in and is integrated
+  only where a native Vulkan bridge is available.
+- **[igawa6/peanuts-native](https://github.com/igawa6/peanuts-native)** — reference for
+  LSFG-first/ZeroFG-fallback backend selection, FSR/SGSR upscaler choices, and optional user
+  controls. Its GPL-licensed native implementation is not copied into this MIT-forked project.
 
 ## Features
 

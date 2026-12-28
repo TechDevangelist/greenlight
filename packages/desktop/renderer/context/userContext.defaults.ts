@@ -41,11 +41,14 @@ export const defaultSettings = {
     app_ui_scale: 1.5,
     fsr_enabled: false,
     fsr_sharpness: 0.2,
+    split_compare: 0,
     frame_generation_enabled: false,
+    frame_generation_backend: 'auto',
     frame_generation_multiplier: 2,
 
     video_enabled: true,
     audio_enabled: true,
+    audio_volume: 1,
     mic_device_id: '', // empty = system default microphone
 
     // WebUI
