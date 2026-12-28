@@ -12,7 +12,7 @@ function SettingsDebug() {
     const { settings, setSettings } = useSettings()
     const [appDebug, setAppDebug] = React.useState([])
     const [enhancementStatus, setEnhancementStatus] = React.useState<any>(null)
-    const [split, setSplit] = React.useState(0)
+    const [split, setSplit] = React.useState(settings.split_compare ?? 0)
 
     function applyLiveStreamVideo(nextSettings:any){
         setSettings(nextSettings)
@@ -36,8 +36,13 @@ function SettingsDebug() {
 
     function applySplit(nextSplit:number){
         setSplit(nextSplit)
-        Ipc.send('settings', 'setVelaLiveCompare', { split: nextSplit, target: 'both' })
-            .catch((error) => console.error('Failed to set Vela split compare:', error))
+        setSettings({
+            ...settings,
+            split_compare: nextSplit,
+        })
+        window.dispatchEvent(new CustomEvent('greenlight:split-compare', {
+            detail: { split: nextSplit },
+        }))
     }
 
     function applyFrameGeneration(enabled:boolean, multiplier:number){
@@ -73,7 +78,6 @@ function SettingsDebug() {
         }
         Ipc.send('settings', 'getEnhancementStatus').then((status) => {
             setEnhancementStatus(status)
-            setSplit(status?.liveCompareFg ?? status?.liveCompareSr ?? 0)
         }).catch(() => setEnhancementStatus(null))
     }, [])
 
@@ -88,14 +92,14 @@ function SettingsDebug() {
                     <h1>Live tuning</h1>
 
                     <p>
-                        <label>Vela split compare</label>
+                        <label>Split compare</label>
                         <select value={split} onChange={(e) => applySplit(Number(e.target.value))}>
                             <option value={0}>Off</option>
                             <option value={25}>25%</option>
                             <option value={50}>50%</option>
                             <option value={75}>75%</option>
                         </select>
-                        <br /><small>Writes Vela live compare settings for upscaling and frame generation. Changes apply while the stream is running.</small>
+                        <br /><small>Off or 25/50/75 local before/after view for FSR 1.0. Frame-generation split support depends on the active external backend.</small>
                     </p>
 
                     <p>

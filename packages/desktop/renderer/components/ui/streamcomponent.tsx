@@ -45,7 +45,7 @@ function StreamComponent({
     const [waitingSeconds, setWaitingSeconds] = React.useState(0)
     const [showEndDialog, setShowEndDialog] = React.useState(false)
     const [showLiveTuning, setShowLiveTuning] = React.useState(false)
-    const [liveSplit, setLiveSplit] = React.useState(0)
+    const [liveSplit, setLiveSplit] = React.useState(settings.split_compare ?? 0)
     const [liveFsr, setLiveFsr] = React.useState(settings.fsr_enabled)
     const [liveFsrSharpness, setLiveFsrSharpness] = React.useState(settings.fsr_sharpness)
     const [liveFrameGeneration, setLiveFrameGeneration] = React.useState(settings.frame_generation_enabled)
@@ -416,8 +416,13 @@ function StreamComponent({
 
     function applyLiveSplit(split:number) {
         setLiveSplit(split)
-        Ipc.send('settings', 'setVelaLiveCompare', { split, target: 'both' })
-            .catch((error) => console.error('Failed to set live split compare:', error))
+        setSettings({
+            ...settings,
+            split_compare: split,
+        })
+        window.dispatchEvent(new CustomEvent('greenlight:split-compare', {
+            detail: { split },
+        }))
     }
 
     function applyLiveFsr(enabled:boolean, sharpness:number) {
@@ -451,7 +456,6 @@ function StreamComponent({
     React.useEffect(() => {
         Ipc.send('settings', 'getEnhancementStatus').then((status:any) => {
             setLiveFrameGenerationAvailable(status?.source === 'decky' || status?.source === 'lsfg')
-            setLiveSplit(status?.liveCompareFg ?? status?.liveCompareSr ?? 0)
         }).catch(() => setLiveFrameGenerationAvailable(false))
     }, [])
 
@@ -592,7 +596,7 @@ function StreamComponent({
                     <div id="component_streamcomponent_live_tuning">
                         <p><strong>Live tuning</strong></p>
 
-                        <label>Vela split compare</label>
+                        <label>Split compare</label>
                         <select value={liveSplit} onChange={(e) => applyLiveSplit(Number(e.target.value))}>
                             <option value={0}>Off</option>
                             <option value={25}>25%</option>

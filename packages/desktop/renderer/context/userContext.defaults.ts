@@ -41,6 +41,7 @@ export const defaultSettings = {
     app_ui_scale: 1.5,
     fsr_enabled: false,
     fsr_sharpness: 0.2,
+    split_compare: 0,
     frame_generation_enabled: false,
     frame_generation_backend: 'auto',
     frame_generation_multiplier: 2,

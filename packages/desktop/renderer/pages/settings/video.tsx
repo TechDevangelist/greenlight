@@ -139,6 +139,7 @@ function SettingsVideo() {
             app_ui_scale: defaultSettings.app_ui_scale,
             fsr_enabled: defaultSettings.fsr_enabled,
             fsr_sharpness: defaultSettings.fsr_sharpness,
+            split_compare: defaultSettings.split_compare,
             frame_generation_enabled: defaultSettings.frame_generation_enabled,
             frame_generation_backend: defaultSettings.frame_generation_backend,
             frame_generation_multiplier: defaultSettings.frame_generation_multiplier,

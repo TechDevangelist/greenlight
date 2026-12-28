@@ -189,6 +189,7 @@ export default class WebGpuComponent {
     private _gpuEasuTexture:GPUTexture | null = null
     private _gpuUniformBuffer:GPUBuffer | null = null
     private _fsrSettingsListener: ((event: Event) => void) | null = null
+    private _splitCompare: number = 0
     private _resizeObserver:ResizeObserver | null = null
     private _containerElement:HTMLElement | null = null
     private _isProcessingFrame: boolean = false
@@ -204,10 +205,13 @@ export default class WebGpuComponent {
     private _fsrEnabled: boolean = false
     private _fsrSharpness: number = 0.2
 
-    constructor(player:any, options:{fsrEnabled?:boolean; fsrSharpness?:number} = {}){
+    constructor(player:any, options:{fsrEnabled?:boolean; fsrSharpness?:number; splitCompare?:number} = {}){
         this._player = player
         this._fsrEnabled = options.fsrEnabled === true
         this._fsrSharpness = typeof options.fsrSharpness === 'number' ? options.fsrSharpness : 0.2
+        this._splitCompare = typeof options.splitCompare === 'number'
+            ? Math.max(0, Math.min(100, options.splitCompare))
+            : 0
         this._overlay = new Overlay(this, this._player)
         this._fsrSettingsListener = (event: Event) => {
             const detail = (event as CustomEvent<{enabled?:boolean; sharpness?:number}>).detail
@@ -219,6 +223,7 @@ export default class WebGpuComponent {
             }
         }
         window.addEventListener('greenlight:fsr-settings', this._fsrSettingsListener)
+        window.addEventListener('greenlight:split-compare', this.handleSplitCompare as EventListener)
     }
 
     setFsrEnabled(enabled:boolean){
@@ -234,6 +239,13 @@ export default class WebGpuComponent {
                 new Float32Array([this._element.width, this._element.height, this._fsrSharpness, 0])
             )
         }
+    }
+
+    private handleSplitCompare = (event:Event) => {
+        const detail = (event as CustomEvent<{split?:number}>).detail
+        this._splitCompare = typeof detail?.split === 'number'
+            ? Math.max(0, Math.min(100, detail.split))
+            : 0
     }
 
     create(stream:MediaStream) {
@@ -525,19 +537,53 @@ export default class WebGpuComponent {
                 easuPass.draw(4);
                 easuPass.end();
 
-                // Pass 2: RCAS sharpen onto the canvas
-                const rcasPass = commandEncoder.beginRenderPass({
-                    colorAttachments: [{
-                        view: this._gpuContext.getCurrentTexture().createView(),
-                        loadOp: 'clear',
-                        storeOp: 'store',
-                        clearValue: { r: 0, g: 0, b: 0, a: 1 },
-                    }],
-                });
-                rcasPass.setPipeline(this._gpuRcasPipeline);
-                rcasPass.setBindGroup(0, this._gpuRcasBindGroup);
-                rcasPass.draw(4);
-                rcasPass.end();
+                if(this._splitCompare > 0 && this._splitCompare < 100){
+                    const canvasWidth = this._element?.width || 0
+                    const canvasHeight = this._element?.height || 0
+                    const splitX = Math.max(0, Math.min(canvasWidth, Math.round(canvasWidth * this._splitCompare / 100)))
+
+                    // Original decoded frame on the left; FSR result on the right.
+                    const originalPass = commandEncoder.beginRenderPass({
+                        colorAttachments: [{
+                            view: this._gpuContext.getCurrentTexture().createView(),
+                            loadOp: 'clear',
+                            storeOp: 'store',
+                            clearValue: { r: 0, g: 0, b: 0, a: 1 },
+                        }],
+                    });
+                    originalPass.setScissorRect(0, 0, splitX, canvasHeight);
+                    originalPass.setPipeline(this._gpuPassthroughPipeline);
+                    originalPass.setBindGroup(0, this._gpuPassthroughBindGroup);
+                    originalPass.draw(4);
+                    originalPass.end();
+
+                    const rcasPass = commandEncoder.beginRenderPass({
+                        colorAttachments: [{
+                            view: this._gpuContext.getCurrentTexture().createView(),
+                            loadOp: 'load',
+                            storeOp: 'store',
+                        }],
+                    });
+                    rcasPass.setScissorRect(splitX, 0, canvasWidth - splitX, canvasHeight);
+                    rcasPass.setPipeline(this._gpuRcasPipeline);
+                    rcasPass.setBindGroup(0, this._gpuRcasBindGroup);
+                    rcasPass.draw(4);
+                    rcasPass.end();
+                } else {
+                    // Pass 2: RCAS sharpen onto the canvas
+                    const rcasPass = commandEncoder.beginRenderPass({
+                        colorAttachments: [{
+                            view: this._gpuContext.getCurrentTexture().createView(),
+                            loadOp: 'clear',
+                            storeOp: 'store',
+                            clearValue: { r: 0, g: 0, b: 0, a: 1 },
+                        }],
+                    });
+                    rcasPass.setPipeline(this._gpuRcasPipeline);
+                    rcasPass.setBindGroup(0, this._gpuRcasBindGroup);
+                    rcasPass.draw(4);
+                    rcasPass.end();
+                }
             }
 
             this._gpuDevice.queue.submit([commandEncoder.finish()]);
@@ -707,6 +753,7 @@ export default class WebGpuComponent {
             window.removeEventListener('greenlight:fsr-settings', this._fsrSettingsListener)
             this._fsrSettingsListener = null
         }
+        window.removeEventListener('greenlight:split-compare', this.handleSplitCompare as EventListener)
         const streamHolder = document.getElementById(this._player.getElementId())
         this._isActive = false
         const element = streamHolder?.querySelector('canvas')
